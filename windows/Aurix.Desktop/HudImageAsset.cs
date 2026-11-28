@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace Aurix.Desktop;
 
 internal static class HudImageAsset
