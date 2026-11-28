@@ -104,6 +104,8 @@ public static class DesktopFileService
             return new(false, "AURIX can read only simple .txt filenames inside Desktop or Documents.");
         if (IsCredentialLikeFileName(fileName))
             return new(false, "AURIX will not read a file whose name suggests it may contain credentials or secrets.");
+        if (IsCredentialLikeFileName(fileName))
+            return new(false, "AURIX will not read a file whose name suggests it may contain credentials or secrets.");
         if (!TryResolveTargetPath(folderName, fileName, out var path) || !File.Exists(path))
             return new(false, $"AURIX could not find {fileName} in your {folderName} folder.");
 
