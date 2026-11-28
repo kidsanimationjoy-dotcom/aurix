@@ -349,22 +349,13 @@ Reject("negated text-entry request with conversational wording rejected",
     "I don't want you to type Hello into Text Editor in Notepad");
 
 
-Check("software microphone signal boost is enabled", ClapDetectionPolicy.SoftwareSignalBoost == 2.0);
-Check("near clap qualifies", ClapDetectionPolicy.IsClap(0.78, 0.11));
-Check("quiet distant clap qualifies at high sensitivity", ClapDetectionPolicy.IsClap(0.04, 0.003));
-Check("low-level room noise remains below the trigger threshold", !ClapDetectionPolicy.IsClap(0.025, 0.001));
-Check("steady speech energy does not qualify as a clap", !ClapDetectionPolicy.IsClap(0.29, 0.12));
-Check("steady loud noise does not qualify as a clap", !ClapDetectionPolicy.IsClap(0.40, 0.20));
-Check("invalid audio measurement is rejected", !ClapDetectionPolicy.IsClap(double.NaN, 0.1));
 
 Check("orb opens after wake phrase", 
     VoiceOrbStatusPolicy.Classify("AURIX heard you. Listening for your instruction…") == VoiceOrbDisposition.Listening);
-Check("orb stays visible for the Yes boss greeting",
-    VoiceOrbStatusPolicy.Classify("Yes, boss. What would you like me to do?") == VoiceOrbDisposition.Listening);
+Check("orb stays visible for the natural wake greeting",
+    VoiceOrbStatusPolicy.Classify("AURIX is here. What are we working on?") == VoiceOrbDisposition.Listening);
 Check("orb shows partial speech while listening",
     VoiceOrbStatusPolicy.Classify("Hearing: open Notepad") == VoiceOrbDisposition.Listening);
-Check("orb appears after the clap wake gate opens",
-    VoiceOrbStatusPolicy.Classify("Clap detected. Say “AURIX” within five seconds.") == VoiceOrbDisposition.Listening);
 Check("orb appears while Windows is checking a partial wake phrase",
     VoiceOrbStatusPolicy.Classify("Checking wake phrase: hey") == VoiceOrbDisposition.Listening);
 Check("orb switches to thinking after recognised speech",
