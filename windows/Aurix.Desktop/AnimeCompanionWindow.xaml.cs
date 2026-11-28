@@ -23,6 +23,9 @@ public partial class AnimeCompanionWindow : Window
     private readonly TransformGroup _characterTransforms = new();
 
     private DateTime _animationStart = DateTime.UtcNow;
+    private DateTime _entryStartedAt = DateTime.MinValue;
+    private double _entryTargetTop;
+    private bool _isEntering;
     private string _state = "Idle";
     private DateTime _lastRoamingFrame = DateTime.UtcNow;
     private bool _roamingEnabled = true;
@@ -93,7 +96,11 @@ public partial class AnimeCompanionWindow : Window
         if (!IsVisible)
         {
             PositionCharacter();
+            _entryTargetTop = Top;
+            Top = SystemParameters.WorkArea.Top - Height - 12;
             Show();
+            _entryStartedAt = DateTime.UtcNow;
+            _isEntering = true;
         }
 
         if (!_animationTimer.IsEnabled)
@@ -162,11 +169,11 @@ public partial class AnimeCompanionWindow : Window
 
         // Keep the artwork readable on shorter displays and reserve a separate
         // row for the controls instead of covering the character's lower body.
-        var imageHeight = Math.Min(432, Math.Max(240, workArea.Height * 0.55));
+        var imageHeight = Math.Min(160, Math.Max(120, workArea.Height * 0.20));
         CharacterImage.Height = imageHeight;
         CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
         Height = imageHeight + 74;
-        Width = Math.Max(340, CharacterImage.Width + 64);
+        Width = Math.Max(300, CharacterImage.Width + 64);
 
         var saved = LoadSavedPosition();
         _roamingEnabled = saved?.RoamingEnabled ?? true;
@@ -404,6 +411,19 @@ public partial class AnimeCompanionWindow : Window
 
     private void AnimateCharacter(object? sender, EventArgs e)
     {
+        if (_isEntering)
+        {
+            var progress = Math.Clamp((DateTime.UtcNow - _entryStartedAt).TotalMilliseconds / 720.0, 0, 1);
+            var eased = 1 - Math.Pow(1 - progress, 3);
+            var startTop = SystemParameters.WorkArea.Top - Height - 12;
+            Top = startTop + (_entryTargetTop - startTop) * eased;
+            if (progress >= 1)
+            {
+                Top = _entryTargetTop;
+                _isEntering = false;
+            }
+        }
+
         MoveTowardRoamingTarget();
         var elapsed = (DateTime.UtcNow - _animationStart).TotalSeconds;
         var phase = elapsed * Math.PI * 2;
