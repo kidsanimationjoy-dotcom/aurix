@@ -28,7 +28,7 @@ public partial class AnimeCompanionWindow : Window
     private bool _roamingEnabled = true;
     private IReadOnlyList<CompanionRoamingPoint> _roamingWaypoints = Array.Empty<CompanionRoamingPoint>();
     private int _roamingWaypointIndex = -1;
-    private Point _roamingTarget;
+    private System.Windows.Point _roamingTarget;
 
     public sealed record CompanionPosition(double Left, double Top, bool? RoamingEnabled = null);
 
@@ -177,7 +177,7 @@ public partial class AnimeCompanionWindow : Window
             workArea.Left, workArea.Top, workArea.Width, workArea.Height,
             Width, Height, margin: 14);
         _roamingWaypointIndex = FindNearestRoamingWaypoint();
-        _roamingTarget = new Point(Left, Top);
+        _roamingTarget = new System.Windows.Point(Left, Top);
         UpdateRoamingButton();
     }
 
@@ -243,7 +243,7 @@ public partial class AnimeCompanionWindow : Window
         {
             DragMove();
             ClampToVirtualDesktop();
-            _roamingTarget = new Point(Left, Top);
+            _roamingTarget = new System.Windows.Point(Left, Top);
             _roamingWaypointIndex = FindNearestRoamingWaypoint();
             SavePosition();
         }
@@ -282,7 +282,7 @@ public partial class AnimeCompanionWindow : Window
             return;
 
         ClampToVirtualDesktop();
-        _roamingTarget = new Point(Left, Top);
+        _roamingTarget = new System.Windows.Point(Left, Top);
         _roamingWaypointIndex = FindNearestRoamingWaypoint();
         SavePosition();
         HintText.Text = "Position saved";
@@ -324,7 +324,7 @@ public partial class AnimeCompanionWindow : Window
         else
         {
             _roamingTimer.Stop();
-            _roamingTarget = new Point(Left, Top);
+            _roamingTarget = new System.Windows.Point(Left, Top);
             HintText.Text = "Roaming paused";
         }
 
@@ -373,7 +373,7 @@ public partial class AnimeCompanionWindow : Window
 
         _roamingWaypointIndex = (_roamingWaypointIndex + 1) % _roamingWaypoints.Count;
         var next = _roamingWaypoints[_roamingWaypointIndex];
-        _roamingTarget = new Point(next.Left, next.Top);
+        _roamingTarget = new System.Windows.Point(next.Left, next.Top);
         HintText.Text = "Roaming around your desktop";
         _lastRoamingFrame = DateTime.UtcNow;
     }
