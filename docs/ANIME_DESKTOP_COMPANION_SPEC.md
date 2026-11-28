@@ -233,15 +233,15 @@ Acceptance: build, tests, security review, asset provenance, manual Windows test
 
 ## Current code snapshot — user-selected full-body character
 
-The Windows app now embeds the user-selected full-body male AURIX artwork as a transparent PNG, split into ordered text resources under `windows/Aurix.Desktop/Assets/CharacterData/` and decoded locally at startup. No remote image fetch or paid avatar runtime is required.
+The Windows app embeds the user's selected full-body male AURIX artwork as one transparent PNG at `windows/Aurix.Desktop/Assets/aurix-character.png`. The image is decoded locally from the assembly resource at startup; it is not fetched from a remote URL and does not require a paid avatar runtime.
 
 Implemented:
-- Transparent, topmost, non-activating WPF desktop overlay positioned within the current work area.
+- Transparent, topmost, non-activating WPF desktop overlay positioned within the current primary-display work area.
 - The selected dark techwear character with navy/cyan/white accents and full-body stance.
-- Overlay scaling that preserves the original 300:873 image aspect ratio on shorter screens.
+- Display-aware whole-character sizing that preserves the 2:3 artwork aspect ratio.
 - Whole-body floating, gentle breathing, sway, small speaking/success bounce and state-based aura changes.
 - Integration with the existing listening, thinking and speaking lifecycle.
-- Startup validation checks that the actual embedded PNG decodes successfully.
+- Startup validation constructs the actual WPF companion and loads the embedded PNG.
 
 Honest limitations:
 - The character art is a single flattened pose, not separate animation layers.
