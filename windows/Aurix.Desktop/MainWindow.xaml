@@ -88,7 +88,7 @@
 
       <StackPanel Grid.Row="0">
         <TextBlock Text="Hands-free AURIX" FontSize="21" FontWeight="SemiBold"/>
-        <TextBlock Text="Enable this once. AURIX stays in the system tray and listens locally for “AURIX” or “Hey AURIX”. No clap is needed. It greets you, then listens for your instruction."
+        <TextBlock Text="Enable this once. AURIX stays in the system tray and listens locally for the wake phrase “AURIX” or “Hey AURIX”. A confirmed wake phrase activates one command capture, then AURIX returns to standby."
                    Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,12"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="HandsFreeButton" Content="Enable hands-free" Click="HandsFreeButton_Click"
@@ -105,7 +105,7 @@
                      Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap"
                      VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
-        <TextBlock Text="While waiting, AURIX uses a local wake-word-only grammar. Say “AURIX” or “Hey AURIX” directly; it replies “Yes, boss” and then listens for one instruction. Afterward it returns to wake-word mode."
+        <TextBlock Text="While waiting, AURIX uses a local wake-word-only grammar. Say “AURIX” or “Hey AURIX” to activate it. AURIX then listens for one instruction and returns to wake-word standby afterward."
                    Foreground="#839BB9" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,14"/>
         <Border Background="#10253B" BorderBrush="#2B5577" BorderThickness="1"
                 CornerRadius="12" Padding="12" Margin="0,0,0,14">
