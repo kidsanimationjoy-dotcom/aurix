@@ -37,35 +37,7 @@ public partial class MainWindow : Window
         AiConnectionStatusText.Text = string.IsNullOrEmpty(_companionToken)
             ? "Local AI choices: OpenJarvis (primary), Ollama (no API key), or the optional paired Codex backup. Install a local model and start its local service."
             : "OpenJarvis is primary. Ollama is available as a direct local fallback; a saved Codex pairing token is also available as backup.";
-        try
-        {
-            _speechSynthesizer = new SpeechSynthesizer();
-            var preferredFemaleVoice = _speechSynthesizer.GetInstalledVoices()
-                .Where(item => item.Enabled &&
-                    item.VoiceInfo.Gender == VoiceGender.Female &&
-                    item.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
-                .OrderBy(item => item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                .FirstOrDefault();
-            if (preferredFemaleVoice is not null)
-                _speechSynthesizer.SelectVoice(preferredFemaleVoice.VoiceInfo.Name);
-            else
-                AiConnectionStatusText.Text += " No installed English female Windows voice was found; install one in Windows speech settings to use the requested voice.";
-            _speechSynthesizer.SpeakCompleted += (_, args) => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (args.Cancelled)
-                    return;
-
-                if (_greetingPending)
-                {
-                    _greetingPending = false;
-                    _handsFreeVoice?.BeginCommandListeningAfterGreeting();
-                    return;
-                }
-
-                SetCompanionIdle();
-            }));
-        }
-        catch { _speechSynthesizer = null; }
+        InitializeSpeechSynthesizer();
         _animeCompanion = new AnimeCompanionWindow();
         Loaded += async (_, _) =>
         {
@@ -80,6 +52,80 @@ public partial class MainWindow : Window
         window.Show();
     }
 
+    private void InitializeSpeechSynthesizer()
+    {
+        try
+        {
+            _speechSynthesizer?.SpeakAsyncCancelAll();
+            _speechSynthesizer?.Dispose();
+            var synthesizer = new SpeechSynthesizer();
+            var preferences = SpeechVoiceSettingsStore.Load();
+            var voices = synthesizer.GetInstalledVoices()
+                .Where(item => item.Enabled &&
+                    item.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var selected = voices.FirstOrDefault(item =>
+                    item.VoiceInfo.Name.Equals(preferences.VoiceName, StringComparison.OrdinalIgnoreCase))
+                ?? voices.OrderByDescending(item =>
+                        item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ||
+                        item.VoiceInfo.Name.Contains("Online", StringComparison.OrdinalIgnoreCase))
+                    .ThenByDescending(item => item.VoiceInfo.Gender == VoiceGender.Female)
+                    .FirstOrDefault();
+            if (selected is not null)
+                synthesizer.SelectVoice(selected.VoiceInfo.Name);
+            synthesizer.Rate = Math.Clamp(preferences.Rate, -4, 4);
+            synthesizer.Volume = Math.Clamp(preferences.Volume, 0, 100);
+            synthesizer.SpeakCompleted += SpeechSynthesizer_SpeakCompleted;
+            _speechSynthesizer = synthesizer;
+            if (selected is null)
+                AiConnectionStatusText.Text += " No enabled English Windows voice is installed. Open Voice Studio to check your options.";
+            else
+                AiConnectionStatusText.Text += $" Voice ready: {selected.VoiceInfo.Name}. Use Voice Studio to audition or change it.";
+        }
+        catch (Exception ex)
+        {
+            _speechSynthesizer = null;
+            AiConnectionStatusText.Text += " Speech output is unavailable: " + ex.Message;
+        }
+    }
+
+    private void SpeechSynthesizer_SpeakCompleted(object? sender, SpeakCompletedEventArgs args)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (args.Cancelled)
+            {
+                if (_greetingPending)
+                {
+                    _greetingPending = false;
+                    _handsFreeVoice?.BeginCommandListeningAfterGreeting();
+                }
+                else SetCompanionIdle();
+                return;
+            }
+            if (_greetingPending)
+            {
+                _greetingPending = false;
+                _handsFreeVoice?.BeginCommandListeningAfterGreeting();
+                return;
+            }
+            SetCompanionIdle();
+        }));
+    }
+
+    private void VoiceSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _speechSynthesizer?.SpeakAsyncCancelAll();
+        var window = new VoiceSettingsWindow { Owner = this };
+        if (window.ShowDialog() == true)
+        {
+            InitializeSpeechSynthesizer();
+            TaskOutputText.Text = "Voice settings saved. AURIX will use the selected voice, rate and volume from now on.";
+            ListeningStatusText.Text = "Voice updated. Test it with Voice Studio or ask AURIX a question.";
+        }
+    }
+
+
     internal bool HasRequiredStartupControls(out string missingControls)
     {
         var required = new (string Name, object? Control)[]
@@ -91,6 +137,7 @@ public partial class MainWindow : Window
             (nameof(HandsFreeButton), HandsFreeButton),
             (nameof(VoiceDiagnosticsButton), VoiceDiagnosticsButton),
             (nameof(TestMicrophoneButton), TestMicrophoneButton),
+            (nameof(VoiceSettingsButton), VoiceSettingsButton),
             (nameof(ShowCharacterButton), ShowCharacterButton),
             (nameof(ListeningStatusText), ListeningStatusText),
             (nameof(AiProviderCombo), AiProviderCombo),
@@ -628,7 +675,7 @@ public partial class MainWindow : Window
             {
                 _greetingPending = true;
                 _speechSynthesizer.SpeakAsyncCancelAll();
-                _speechSynthesizer.SpeakAsync("I'm here. What would you like me to do?");
+                _speechSynthesizer.SpeakAsync("AURIX is here. What are we working on?");
             }
             catch
             {
@@ -1042,7 +1089,9 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         {
             _speechSynthesizer.SpeakAsyncCancelAll();
             ShowCompanionCharacter("Speaking", "AURIX is speaking");
-            var spoken = answer.Length > 1800 ? answer[..1800] + ". The rest of the answer is shown on screen." : answer;
+            var spoken = SpeechTextFormatter.ToSpeakableText(answer);
+            if (spoken.Length == 0)
+                return;
             _speechSynthesizer.SpeakAsync(spoken);
         }
         catch
