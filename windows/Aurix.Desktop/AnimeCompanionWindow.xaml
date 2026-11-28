@@ -39,7 +39,7 @@
             Data="M 82,177 Q 108,165 137,177 L 161,260 Q 119,282 73,260 Z"/>
       <Path Fill="#20395E" Stroke="#456B98" StrokeThickness="2"
             Data="M 84,184 C 66,188 55,211 52,240 L 64,258 C 79,244 87,221 98,207 Z"/>
-      <Path Fill="#20395E" Stroke="#456B98" StrokeThickness="2"
+      <Path x:Name="RightSleeve" Fill="#20395E" Stroke="#456B98" StrokeThickness="2"
             Data="M 137,184 C 158,190 174,211 176,239 L 164,258 C 150,243 144,222 128,207 Z"/>
       <Path Fill="#E6B89F" Stroke="#A8786C" StrokeThickness="1.2"
             Data="M 52,240 Q 48,250 59,262 Q 67,267 72,256 L 64,247 Z"/>
@@ -83,18 +83,20 @@
             Data="M 84,83 C 95,70 99,52 98,38 C 109,54 105,73 95,91 C 90,98 81,103 73,104 Z"/>
 
       <!-- Eyebrows, eyes and expression -->
-      <Path Stroke="#423443" StrokeThickness="3" StrokeStartLineCap="Round"
-            Data="M 88,96 Q 99,89 108,95 M 130,95 Q 141,88 151,95"/>
+      <Path x:Name="LeftBrow" Stroke="#423443" StrokeThickness="3" StrokeStartLineCap="Round"
+            Data="M 88,96 Q 99,89 108,95" RenderTransformOrigin="0.5,0.5"/>
+      <Path x:Name="RightBrow" Stroke="#423443" StrokeThickness="3" StrokeStartLineCap="Round"
+            Data="M 130,95 Q 141,88 151,95" RenderTransformOrigin="0.5,0.5"/>
       <Ellipse x:Name="LeftEye" Canvas.Left="88" Canvas.Top="101" Width="17" Height="11"
                Fill="#FFFFFF" RenderTransformOrigin="0.5,0.5"/>
       <Ellipse x:Name="RightEye" Canvas.Left="132" Canvas.Top="101" Width="17" Height="11"
                Fill="#FFFFFF" RenderTransformOrigin="0.5,0.5"/>
-      <Ellipse Canvas.Left="93" Canvas.Top="101" Width="9" Height="10" Fill="#42B9E9"/>
-      <Ellipse Canvas.Left="137" Canvas.Top="101" Width="9" Height="10" Fill="#42B9E9"/>
-      <Ellipse Canvas.Left="96" Canvas.Top="102" Width="4" Height="8" Fill="#17233C"/>
-      <Ellipse Canvas.Left="140" Canvas.Top="102" Width="4" Height="8" Fill="#17233C"/>
-      <Ellipse Canvas.Left="94" Canvas.Top="102" Width="3" Height="3" Fill="#FFFFFF"/>
-      <Ellipse Canvas.Left="138" Canvas.Top="102" Width="3" Height="3" Fill="#FFFFFF"/>
+      <Ellipse x:Name="LeftIris" Canvas.Left="93" Canvas.Top="101" Width="9" Height="10" Fill="#42B9E9" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RightIris" Canvas.Left="137" Canvas.Top="101" Width="9" Height="10" Fill="#42B9E9" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="LeftPupil" Canvas.Left="96" Canvas.Top="102" Width="4" Height="8" Fill="#17233C" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RightPupil" Canvas.Left="140" Canvas.Top="102" Width="4" Height="8" Fill="#17233C" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="LeftEyeGlint" Canvas.Left="94" Canvas.Top="102" Width="3" Height="3" Fill="#FFFFFF" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RightEyeGlint" Canvas.Left="138" Canvas.Top="102" Width="3" Height="3" Fill="#FFFFFF" RenderTransformOrigin="0.5,0.5"/>
       <Path Stroke="#B87970" StrokeThickness="1.4" StrokeStartLineCap="Round"
             Data="M 117,110 L 115,126 L 120,128"/>
       <Ellipse Canvas.Left="91" Canvas.Top="132" Width="12" Height="4" Fill="#E99F9A" Opacity="0.28"/>
