@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
@@ -14,6 +15,29 @@ public sealed record DesktopUiControlInfo(
 
 public static class DesktopInteractionService
 {
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    private static readonly IReadOnlyDictionary<string, string> ApprovedShortcuts =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["CTRL+S"] = "^s",
+            ["CTRL+SHIFT+S"] = "^+s",
+            ["CTRL+F"] = "^f",
+            ["CTRL+A"] = "^a",
+            ["CTRL+C"] = "^c",
+            ["CTRL+V"] = "^v",
+            ["CTRL+X"] = "^x",
+            ["CTRL+Z"] = "^z",
+            ["CTRL+Y"] = "^y",
+            ["CTRL+P"] = "^p",
+            ["CTRL+T"] = "^t",
+            ["CTRL+W"] = "^w",
+            ["CTRL+R"] = "^r",
+            ["CTRL+L"] = "^l",
+            ["F5"] = "{F5}",
+            ["ESC"] = "{ESC}"
+        };
     private sealed record TargetWindow(AutomationElement Element, string Title, string ProcessName, int ProcessId);
 
     private static readonly Dictionary<string, string[]> ProcessNames =
@@ -252,6 +276,61 @@ public static class DesktopInteractionService
         }
     }
 
+    public static bool IsApprovedShortcut(string? shortcut)
+        => !string.IsNullOrWhiteSpace(shortcut) && ApprovedShortcuts.ContainsKey(NormalizeShortcut(shortcut));
+
+    public static DesktopUiActionResult PressShortcut(
+        string appName, string shortcut, Func<string, bool>? requestApproval, CancellationToken cancellationToken)
+    {
+        var normalized = NormalizeShortcut(shortcut);
+        if (!ApprovedShortcuts.TryGetValue(normalized, out var sendKeysSequence))
+            return new(false, "That keyboard shortcut is not in AURIX's approved shortcut list.");
+
+        var targetResult = FindTargetWindow(appName);
+        if (!targetResult.Success || targetResult.Window is null)
+            return new(false, targetResult.Message);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var prompt = $"Approve sending the keyboard shortcut {normalized}?\n\nApplication: {targetResult.Window.ProcessName}\nWindow: {targetResult.Window.Title}\nShortcut: {normalized}\n\nAURIX will send it only if that exact window is in the foreground. This shortcut list excludes system security keys and arbitrary key sequences.";
+            if (requestApproval is null || !requestApproval(prompt))
+                return new(false, "Keyboard shortcut was declined. No keys were sent.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var refreshedTarget = FindTargetWindow(appName);
+            if (!refreshedTarget.Success || refreshedTarget.Window is null ||
+                refreshedTarget.Window.ProcessId != targetResult.Window.ProcessId ||
+                !string.Equals(refreshedTarget.Window.Title, targetResult.Window.Title, StringComparison.Ordinal))
+                return new(false, "The approved application window changed. No keys were sent.");
+
+            refreshedTarget.Window.Element.SetFocus();
+            var expectedHandle = new IntPtr(refreshedTarget.Window.Element.Current.NativeWindowHandle);
+            if (expectedHandle == IntPtr.Zero || GetForegroundWindow() != expectedHandle)
+                return new(false, "Windows did not give the requested application focus. No keys were sent; activate that window and try again.");
+
+            System.Windows.Forms.SendKeys.SendWait(sendKeysSequence);
+            return new(true, $"Windows received {normalized} in {refreshedTarget.Window.Title}. AURIX has not assumed any save, send or other follow-up succeeded.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (ElementNotAvailableException)
+        {
+            return new(false, "The application window changed before AURIX could send the shortcut.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new(false, "AURIX could not safely send the shortcut: " + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new(false, "AURIX could not send the keyboard shortcut: " + ex.Message);
+        }
+    }
+
+    private static string NormalizeShortcut(string shortcut)
+        => Regex.Replace(shortcut ?? string.Empty, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
     public static DesktopUiActionResult ActivateControl(
         string appName, string controlName, Func<string, bool>? requestApproval, CancellationToken cancellationToken)
     {
