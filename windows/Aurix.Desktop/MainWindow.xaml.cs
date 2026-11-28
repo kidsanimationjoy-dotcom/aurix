@@ -102,7 +102,8 @@ public partial class MainWindow : Window
             (nameof(PlanText), PlanText),
             (nameof(TaskOutputText), TaskOutputText),
             (nameof(StartupButton), StartupButton),
-            (nameof(StreamStudioButton), StreamStudioButton)
+            (nameof(StreamStudioButton), StreamStudioButton),
+            (nameof(_animeCompanion), _animeCompanion)
         };
 
         var missing = required
