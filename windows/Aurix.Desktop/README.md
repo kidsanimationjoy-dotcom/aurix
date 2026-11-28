@@ -4,9 +4,9 @@ This is the native Windows desktop companion for AURIX. It is a real WPF desktop
 
 ## Desktop character preview
 
-The active desktop presence is the full-body male anime character selected by the AURIX user. The transparent PNG is embedded in the WPF application, so the character does not depend on a remote image download. The overlay stays visible in idle mode and reacts to listening, thinking and speaking states with whole-body floating, gentle breathing, sway, a subtle bounce and state-based aura changes.
+The desktop presence is an original compact female vector companion, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
 
-The current illustration is a single flattened pose. It does not contain separate eye, mouth, hair or limb layers, so independent facial expressions, true phoneme-level lip-sync and articulated gestures are not claimed. Professional rigging, dragging/roaming, edge docking, multi-monitor-aware placement and live device testing remain future work.
+The current mouth movement is a simple speech-reactive animation, not phoneme-accurate lip-sync. Pointer following is a visual gaze cue, not semantic recognition of every object on screen. Roaming and wake animation still need smoothness testing on the target laptop.
 
 ## Stream Studio (OBS integration preview)
 
@@ -36,7 +36,7 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 
 1. Enable **hands-free** once in the AURIX window.
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
-3. AURIX displays its full-body male anime character near the lower-right of the primary display and says, **“Yes, boss. What would you like me to do?”**
+3. AURIX descends from the top of the display and says, **“I'm here. What would you like me to do?”** using an installed English female Windows voice when one is available. If Windows has no installed English female voice, AURIX reports that and uses the available system voice.
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
 5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
 
@@ -70,7 +70,7 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 ### Daily use
 
 1. Open AURIX Desktop and enable **hands-free** once.
-2. Say **“AURIX”** or **“Hey AURIX”**. No clap is required. AURIX says **“Yes, boss. What would you like me to do?”**
+2. Say **“AURIX”** or **“Hey AURIX”**. No clap is required. AURIX says **“I'm here. What would you like me to do?”** and captures one instruction.
 3. Speak one instruction after the greeting, or type it into the manual task box.
 4. For OpenJarvis, select **Start local server** and wait until the health check and model are ready. For Ollama, make sure the Ollama desktop service is running and a local model is installed.
 5. AURIX uses OpenJarvis first by default. If its local readiness check fails, AURIX tries a paired and ready Codex backup, then checks for local Ollama. You can also select Ollama or Codex directly in the provider list.
@@ -78,7 +78,7 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 
 AURIX sends recognised speech as text to the selected local AI provider; microphone audio stays on this PC. The model returns an answer or a proposed plan. AURIX independently validates the result against its action schema, supported applications, and the user's latest instruction. It displays a proposed plan and asks for approval before execution.
 
-AI-proposed button actions are limited to Notepad, Paint and Calculator, require exact user-named targets and individual approval, and are blocked for destructive or external-impact controls. Text entry remains limited to Notepad, with a separate approval. Browser navigation, messaging, arbitrary shell commands and unrestricted keyboard/mouse control are not exposed to the model.
+AI-proposed UI actions can target Notepad, Paint and Calculator, or an exact visible window title using `window:<title>`. AURIX requires the user to name the exact window and control, finds one unique accessible control, asks before changing it, and re-resolves the target after approval. Sensitive fields and destructive or external-impact buttons remain blocked. UI Automation does not expose every control in every application; arbitrary shell commands, hidden actions and unrestricted coordinate-based mouse/keyboard control are not exposed to the model.
 
 **Codex remains an optional authenticated backup provider.** Select it in the AI provider menu, connect the local AURIX companion, verify its operating-system sandbox, and complete the official Codex sign-in if required.
 
@@ -86,7 +86,7 @@ The last 12 user/assistant turns are kept in memory for the current desktop sess
 
 ## Voice privacy and requirements
 
-The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. Once the wake phrase is accepted, AURIX speaks its boss greeting; only when the greeting finishes does it load a one-command dictation grammar. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service.
+The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts one-command dictation after the greeting finishes. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
 
 AURIX itself does not save microphone recordings or send room audio to an AURIX cloud service. The microphone remains active for local wake-word detection while hands-free is enabled. You can pause it from the main window or the tray menu, and exiting AURIX releases it. Windows microphone privacy settings still apply. If an English offline recognizer or microphone device is unavailable, AURIX reports the problem and typed commands remain available.
 
@@ -100,9 +100,9 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - Multi-app launch tasks.
 - Approval-gated normal close requests for Notepad, Paint and Calculator; AURIX never force-terminates an app, and the app may show its own save prompt.
 - Read-only inspection of visible window titles and process names.
-- Read-only inspection of named UI Automation controls in supported apps. Field contents and password controls are not read.
+- Read-only inspection of named UI Automation controls in supported apps or an exact visible window title.
 - Exact-name button activation through UI Automation, only after an approval prompt.
-- Text entry into an exact-name editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
+- Text entry into an exact-name non-sensitive editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
 - Destructive button names (delete, remove, erase, format, wipe, uninstall and reset) are blocked.
 - Password, PIN, payment-code, token, secret and recovery-code fields are refused.
 - Ambiguous or duplicate control matches are refused rather than guessed.
@@ -129,8 +129,9 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Inspect controls in Notepad`
 - `Click button "Save" in Notepad`
 - `Type "Hello AURIX" into "Search" in Edge`
+- For another app: `Click the "Open" button in Settings - Display` (the exact window title must be supplied to the AI plan as `window:Settings - Display`)
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI-proposed button actions are limited to Notepad, Paint and Calculator; text entry remains Notepad-only. All clicks, text changes and graceful close requests require explicit approval.
+Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. Generic UI Automation actions require the exact visible window title and exact named control. All clicks and text changes require explicit approval.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 
