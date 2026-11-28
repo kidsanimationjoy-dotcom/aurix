@@ -23,7 +23,7 @@
     </Style>
     <Style TargetType="ComboBox">
       <Setter Property="Background" Value="#0B1A2C"/>
-      <Setter Property="Foreground" Value="#10233A"/>
+      <Setter Property="Foreground" Value="#F1F7FF"/>
       <Setter Property="BorderBrush" Value="#34516F"/>
       <Setter Property="Padding" Value="8"/>
     </Style>
