@@ -17,12 +17,14 @@ The primary product is a reliable Windows computer copilot. The character, voice
 - Added a restricted keyboard shortcut action (e.g. Ctrl+S, Ctrl+F, Ctrl+Z, F5) that requires explicit user wording and a fresh approval, re-resolves the exact target and verifies that window is the foreground window before sending the shortcut.
 - Added bounded text-file listing and reading within the current user's Desktop/Documents folders. Listing only shows top-level `.txt` names and metadata; reading one exact `.txt` file requires approval, is size-limited, blocks credential-like filenames and refuses reparse points.
 - Expanded AURIX Studio's OBS WebSocket v5 control room with scenes, streaming/recording controls, audio input mute and conservative 0–200% volume adjustment, scene-source visibility, Studio Mode, configurable transition selection/duration, and preview-to-program transition. The app checks OBS state after a change.
+- Added a lower-third overlay workflow in Studio: enter a title/subtitle, choose Azure/Gold/Graphite, preview text, generate a local HTML file with HTML-encoded user content, add it as an OBS Browser Source in a selected scene, and verify the new source is present and enabled.
+- Added a read-only OBS performance page for CPU, memory, available recording disk, active render FPS, average frame-render time and skipped-frame counters.
 
 ## Current limitations that remain
 
 - AURIX still needs a configured local AI provider (OpenJarvis, Ollama with a model, or a paired Codex provider) to reason conversationally and propose AI-driven tasks. The desktop app does not ship a cloud AI model.
 - General window control remains limited to controls exposed by Windows UI Automation and the restricted foreground shortcut list. This is not yet universal screenshot understanding, unrestricted coordinate input or complete control of every application.
-- The Studio module currently controls OBS locally. Twitch OAuth/chat moderation, Discord bot integration, overlay generation, stream analytics and cross-service creator workflows remain separate integrations and are not included yet.
+- The Studio module currently controls OBS locally. Twitch OAuth/chat moderation, Discord bot integration, Twitch OAuth/chat moderation, Discord bot integration, advanced overlay packs, stream analytics history/dashboards and cross-service creator workflows remain separate integrations and are not included yet.
 - The companion's mouth movement is a simple speech animation, not phoneme-accurate lip-sync. Pointer gaze is not semantic recognition of every object on screen.
 - Voice quality depends on voices installed in Windows. Voice Studio can preview and select them but does not manufacture a neural voice if the machine only has basic SAPI voices.
 - Wake phrase reliability, the installed voice's clarity, OBS behavior and animation smoothness still need testing on the user's actual Windows PC.
