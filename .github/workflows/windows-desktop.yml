@@ -70,15 +70,20 @@ jobs:
         run: |
           $exe = Join-Path "$env:RUNNER_TEMP\aurix-publish" "Aurix.Desktop.exe"
           if (!(Test-Path -LiteralPath $exe)) { throw "Published executable was not found for startup smoke test." }
-          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -PassThru
+          $stdout = Join-Path "$env:RUNNER_TEMP" "aurix-self-test.stdout.log"
+          $stderr = Join-Path "$env:RUNNER_TEMP" "aurix-self-test.stderr.log"
+          $process = Start-Process -FilePath $exe -ArgumentList "--self-test" -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           if (!$process.WaitForExit(20000)) {
             try { $process.Kill() } catch {}
             throw "AURIX did not complete its startup self-test within 20 seconds."
           }
           $process.Refresh()
           if ($process.ExitCode -ne 0) {
+            if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout }
+            if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr }
             throw "AURIX startup self-test failed with exit code $($process.ExitCode)."
           }
+          if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout }
 
       - name: Add release instructions and executable checksum
         shell: pwsh
