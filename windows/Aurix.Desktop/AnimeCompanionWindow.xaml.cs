@@ -58,7 +58,7 @@ public partial class AnimeCompanionWindow : Window
         _animationTimer.Tick += AnimateHud;
         Loaded += (_, _) =>
         {
-            WindowState = WindowState.Maximized;
+            WindowState = WindowState.Normal;
             Left = 0;
             Top = 0;
             Width = SystemParameters.PrimaryScreenWidth;
@@ -84,11 +84,11 @@ public partial class AnimeCompanionWindow : Window
         var arriving = _state.Equals("Arriving", StringComparison.OrdinalIgnoreCase);
         if (!IsVisible || arriving)
         {
-            WindowState = WindowState.Maximized;
-            Left = SystemParameters.VirtualScreenLeft;
-            Top = SystemParameters.VirtualScreenTop;
-            Width = SystemParameters.VirtualScreenWidth;
-            Height = SystemParameters.VirtualScreenHeight;
+            WindowState = WindowState.Normal;
+            Left = 0;
+            Top = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = SystemParameters.PrimaryScreenHeight;
             Opacity = 0;
             if (!IsVisible)
                 Show();
