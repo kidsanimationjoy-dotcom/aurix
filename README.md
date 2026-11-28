@@ -1,23 +1,22 @@
 # AURIX
 
-**An independent, local-first, multi-engine AI workspace.**
+**A male anime-style AI companion that lives on Windows and helps operate the computer.**
 
-AURIX brings together conversational AI, research, coding agents, creative media, interactive 3D website creation, skills, plugins, tools and evidence-led application investigation.
+AURIX combines an expressive desktop character, a consistent conversational personality, voice interaction, screen awareness and permission-based Windows computer control. The broader AURIX AI workspace and specialist integrations remain part of the product, but the desktop companion is the defining experience.
 
 This repository is the independent AURIX project. It is separate from the AURIX-REA investigation-console repository.
 
-## Product direction
+## Core product direction
 
-AURIX uses specialist systems instead of pretending one model is best at every task:
+- **Character first:** original male anime character with a distinctive full-body design, expressive face, animated movement, gestures and speech-synchronised mouth motion.
+- **Personality:** confident, witty, playful, intelligent and dependable; configurable without becoming repetitive or intrusive.
+- **Desktop presence:** transparent overlay, enter/exit transitions, idle animation, bounded roaming, screen-edge docking, cursor gaze and multi-monitor support.
+- **Voice:** opt-in wake phrase, natural conversation, speech output, interruption, microphone diagnostics and visible privacy state.
+- **Computer control:** supported Windows application launching, window management, approved file workflows, UI Automation, screen context and multi-step task execution with verification.
+- **Safety and trust:** scoped permissions, approval for sensitive actions, transparent activity history, privacy controls and emergency stop.
+- **Optional integrations:** OBS, Twitch, Discord and other services are secondary modules, not the product's identity.
 
-- **OpenAI / ChatGPT / Codex:** optional high-level reasoning, review and local coding-agent integration. Prefer supported ChatGPT sign-in for eligible open-source/local usage; do not require an API key as the default.
-- **Claude:** coding-agent workflows and Claude Code interoperability through authorised official routes.
-- **Grok:** general conversation and research where authorised; Grok Build as a local coding-agent companion.
-- **Higgsfield:** image, video, audio and supported 3D media workflows through its official CLI, MCP or API.
-- **21st.dev:** component discovery, design workflows, UI drafting where enabled, themes and publishing.
-- **REA:** local, evidence-backed reverse engineering of authorised applications, websites and binaries.
-
-AURIX owns task routing, projects, memory, skills, plugins, tools, permissions, execution records and the user experience. Provider systems are replaceable adapters.
+AURIX owns character state, task planning, permissions, execution records, user-controlled memory and the desktop experience. Provider systems are replaceable adapters.
 
 ## First principle: no false integrations
 
@@ -31,16 +30,13 @@ A model product is not automatically an embeddable API. Subscription sign-in is 
 
 ## Documentation
 
+- [Anime desktop companion production specification](docs/ANIME_DESKTOP_COMPANION_SPEC.md)
 - [Windows code-signing policy and current status](docs/CODE_SIGNING_POLICY.md)
 - [Windows release handoff checklist](docs/WINDOWS_RELEASE_HANDOFF.md)
-
 - [AURIX launch readiness and release gates](docs/LAUNCH_READINESS.md)
-
 - [Windows desktop architecture and limits](docs/WINDOWS_DESKTOP_ARCHITECTURE.md)
-
 - [Windows desktop companion guide](windows/Aurix.Desktop/README.md)
 - [Dexter-class copilot upgrade plan and reference review](docs/DEXTER_PARITY_PLAN.md)
-
 - [Complete feature catalogue](docs/FEATURE_CATALOG.md)
 - [System architecture](docs/ARCHITECTURE.md)
 - [Provider and authentication matrix](docs/PROVIDER_MATRIX.md)
@@ -54,24 +50,19 @@ A model product is not automatically an embeddable API. Subscription sign-in is 
 
 ## Initial technical direction
 
-- **Desktop/local-first shell:** local companion processes and user-owned project folders.
-- **Web UI:** React + TypeScript. Reuse proven patterns from existing projects, but do not blindly copy the AURIX-REA investigation console.
-- **3D:** Three.js + React Three Fiber, GLB/GLTF asset support and an accessible non-3D fallback.
+- **Windows companion:** native WPF shell and transparent character overlay, with a replaceable character renderer.
+- **Character runtime:** original rigged 2D character first; evaluate 3D/Live2D runtimes only after licensing, offline operation and performance checks.
+- **AI workspace:** React + TypeScript for broader project, research, coding and media workflows.
 - **Agent integrations:** MCP and ACP adapters where supported, plus provider-specific official CLI/SDK adapters.
 - **Storage:** local SQLite and project files initially; optional encrypted sync later.
 - **Execution:** scoped workspaces, least-privilege permissions, approvals for sensitive actions, audit logs and emergency stop.
 
-## Current status
+## Current verified baseline
 
-**Windows desktop preview (November 27, 2026):** the latest verified build is [Windows workflow run 46038661597](https://github.com/kidsanimationjoy-dotcom/aurix/actions/runs/46038661597). All 13 Windows workflow steps passed, including native compilation, desktop policy tests, the read-only readiness diagnostic, package contents/checksum validation, portable ZIP upload and unsigned MSIX validation. This workflow built PR #49's reviewed source tree immediately before it was merged into `main` as `7ebd83d2bacff89738800d18f00c2337f6810e3f`. [Download the AURIX-Windows-x64 preview artifact](https://github.com/kidsanimationjoy-dotcom/aurix/actions/runs/46038661597/artifacts/15219442256). Its GitHub artifact ZIP digest is `sha256:e17a87700fb5776f6e7215c275a8e248e91b9fca31264ce2ecbd8449ffe4915c`. The [unsigned MSIX validation artifact](https://github.com/kidsanimationjoy-dotcom/aurix/actions/runs/46038661597/artifacts/15219392178) is also available for packaging review only. **Neither artifact is a trusted signed release or a public-launch installer. Do not disable SmartScreen or Microsoft Defender to run it.** See [launch readiness](docs/LAUNCH_READINESS.md), [release handoff](docs/WINDOWS_RELEASE_HANDOFF.md) and [code-signing policy](docs/CODE_SIGNING_POLICY.md).
+The existing Windows companion is a bounded WPF desktop assistant with tray controls, opt-in local wake listening, a limited application launcher, read-only window/control inspection, approval-gated UI Automation and a local task audit log. It also contains an OBS Stream Studio integration. It does **not** yet have the full anime character body, personality-driven animation, general-purpose Windows control or complete screen-awareness experience described in the new production specification.
 
-The Phase 0–1 application source is tracked and its clean-source CI verifies dependency installation, TypeScript checks, unit tests, production build and browser smoke tests.
+The latest previously documented Windows preview is described in [launch readiness](docs/LAUNCH_READINESS.md). Its unsigned preview artifact is not a trusted signed release; do not disable SmartScreen or Microsoft Defender to run it. Each new release must be built from the exact reviewed commit and manually tested on Windows hardware.
 
-The local Task Center supports project-scoped Codex coding tasks through the official Codex CLI when the companion is paired, the user has signed in, the selected project folder passes local preflight validation, and AURIX has passed a fresh OS sandbox verification. Codex command and file-change requests pause for one-time approval cards showing the exact command, working folder and proposed changes. Network access and persistent folder-root grants are refused. Pending approval requests expire and are declined automatically. Specialist agent profiles support user-defined instructions and per-agent terminal/file-write restrictions; each task uses a saved profile snapshot. These policies do not permit network access.
-
-The source also includes local REA investigation through the companion for explicitly approved application and browser targets, and Higgsfield media workflows through its official CLI with account status, model discovery, fresh credit estimates and confirmation before credit-consuming generation. Claude, Grok and 21st.dev currently expose interface-only adapters, not live provider execution. AURIX is not yet deployed, and CI does not establish that a user's provider account is connected.
-
-The native Windows companion provides tray, opt-in local wake-word listening, bounded application launching, read-only window/control inspection, approval-gated named UI Automation, Microsoft Defender status/confirmed quick scan, emergency stop, reversible startup and a privacy-limited local audit log. Voice requests outside the documented desktop command grammar can use the paired local Codex CLI for AI conversation and bounded desktop-action proposals, with local speech synthesis; pairing tokens are protected with Windows DPAPI and conversation context is session-memory-only. AURIX strictly validates proposed plans and asks for whole-plan approval; button clicks and text entry require separate approvals. AI-proposed UI mutations are currently restricted to Notepad, not browsers or messaging clients. The companion remains a bounded desktop assistant, not a general-purpose autonomous AI desktop agent.
 ## Legal and technical note
 
 AURIX may independently implement similar user-facing capabilities and reuse code only where the upstream licence permits it. Reused dependencies, components, skills, plugins and models must retain applicable notices, comply with provider terms and be reviewed before use.
