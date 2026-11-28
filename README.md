@@ -39,6 +39,7 @@ A model product is not automatically an embeddable API. Subscription sign-in is 
 - [Windows desktop architecture and limits](docs/WINDOWS_DESKTOP_ARCHITECTURE.md)
 
 - [Windows desktop companion guide](windows/Aurix.Desktop/README.md)
+- [Dexter-class copilot upgrade plan and reference review](docs/DEXTER_PARITY_PLAN.md)
 
 - [Complete feature catalogue](docs/FEATURE_CATALOG.md)
 - [System architecture](docs/ARCHITECTURE.md)

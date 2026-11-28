@@ -2,6 +2,22 @@
 
 This is the native Windows desktop companion for AURIX. It is a real WPF desktop process with a system-tray entry point, not a hosted website.
 
+## Stream Studio (OBS integration preview)
+
+The desktop shell includes **Stream Studio**, an initial local OBS Studio integration.
+
+1. Open OBS Studio and enable its WebSocket server in **Tools → WebSocket Server Settings**.
+2. Keep the default local endpoint `ws://127.0.0.1:4455`, unless you deliberately changed the OBS port.
+3. Set an OBS WebSocket password in OBS. AURIX does not save the password; it is used only in memory for the active connection.
+4. Open AURIX and select **Stream Studio**. Enter the endpoint and password, then select **Connect OBS**.
+5. Refresh to load scene names and the current stream/recording status.
+
+This preview can read the scene list and current scene, switch scenes, and start/stop local recording or a live stream. AURIX asks for confirmation before each scene switch, recording change and live broadcast change, then re-reads OBS status. An OBS command is not reported complete if OBS rejects it or the status check fails.
+
+Use a loopback address for unencrypted `ws://` connections. AURIX blocks unencrypted non-local endpoints; use `wss://` if a remote endpoint is intentionally configured. Keep OBS WebSocket protected by a strong password and do not expose its port to the public internet.
+
+**Scope:** this is an OBS control slice only. Twitch OAuth/chat moderation, Discord bot integration, overlay generation, stream analytics and multi-service creator workflows are not included in this preview yet. Stream Studio requires OBS Studio with obs-websocket v5 enabled.
+
 ## Check laptop readiness before enabling hands-free
 
 The portable preview includes a one-click helper named `Run-AURIX-Readiness.cmd` beside `Aurix.Desktop.exe`. Double-click it to open AURIX's native read-only readiness report. The helper launches `Aurix.Desktop.exe --readiness-check` directly; it does not depend on running an unsigned PowerShell script or changing PowerShell execution policy. The report checks Windows version and architecture, available waveform-audio input device count, installed offline English speech recognizers, and the optional machine-wide microphone policy. It does not open the microphone, record or upload audio, change privacy settings, or bypass SmartScreen/Defender. A warning is a prompt to review Windows Settings → System → Sound → Input and Settings → Privacy & security → Microphone.
