@@ -64,6 +64,12 @@ public partial class MainWindow : Window
         };
     }
 
+    private void OpenStreamStudio_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new StreamStudioWindow { Owner = this };
+        window.Show();
+    }
+
     internal bool HasRequiredStartupControls(out string missingControls)
     {
         var required = new (string Name, object? Control)[]
@@ -95,7 +101,8 @@ public partial class MainWindow : Window
             (nameof(EmergencyStopButton), EmergencyStopButton),
             (nameof(PlanText), PlanText),
             (nameof(TaskOutputText), TaskOutputText),
-            (nameof(StartupButton), StartupButton)
+            (nameof(StartupButton), StartupButton),
+            (nameof(StreamStudioButton), StreamStudioButton)
         };
 
         var missing = required
