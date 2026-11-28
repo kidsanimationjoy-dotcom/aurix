@@ -208,6 +208,20 @@ Check("exact named tab can be activated in a visible window",
     activateDisplayTab.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ActivateControl &&
     activateDisplayTab.Plan.Steps[0].TargetName == "Advanced display");
 
+var saveShortcut = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Save the document","steps":[{"kind":"press_shortcut","app":"Notepad","shortcut":"CTRL+S"}]}""",
+    "Press Ctrl+S in Notepad");
+Check("explicit approved keyboard shortcut accepted",
+    saveShortcut.Plan?.Steps.Single().Kind == DesktopTaskStepKind.PressShortcut &&
+    saveShortcut.Plan.Steps[0].TargetName == "CTRL+S");
+
+Reject("keyboard shortcut cannot target an unnamed window",
+    """{"type":"desktop_plan","summary":"Save the document","steps":[{"kind":"press_shortcut","app":"window:Notes - Editor","shortcut":"CTRL+S"}]}""",
+    "Press Ctrl+S");
+Reject("unapproved system shortcut rejected",
+    """{"type":"desktop_plan","summary":"Open security screen","steps":[{"kind":"press_shortcut","app":"Notepad","shortcut":"CTRL+ALT+DELETE"}]}""",
+    "Press Ctrl+Alt+Delete in Notepad");
+
 Reject("control activation requires exact visible window title",
     """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
     "Select the Advanced display tab");
