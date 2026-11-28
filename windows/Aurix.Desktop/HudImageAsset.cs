@@ -9,14 +9,22 @@ internal static class HudImageAsset
     {
         try
         {
+            var directory = Path.Combine(AppContext.BaseDirectory, "Assets");
+            var path = Path.Combine(directory, "aurix-hud.jpg");
+            if (File.Exists(path))
+            {
+                var existing = File.ReadAllBytes(path);
+                if (existing.Length > 4 && existing[0] == 0xFF && existing[1] == 0xD8 &&
+                    existing[^2] == 0xFF && existing[^1] == 0xD9)
+                    return path;
+            }
+
             var bytes = Convert.FromBase64String(Data);
             if (bytes.Length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 ||
                 bytes[^2] != 0xFF || bytes[^1] != 0xD9)
                 return string.Empty;
 
-            var directory = Path.Combine(AppContext.BaseDirectory, "Assets");
             Directory.CreateDirectory(directory);
-            var path = Path.Combine(directory, "aurix-hud.jpg");
             File.WriteAllBytes(path, bytes);
             return path;
         }
