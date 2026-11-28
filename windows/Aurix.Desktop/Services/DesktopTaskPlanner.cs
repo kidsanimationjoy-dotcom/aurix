@@ -12,7 +12,9 @@ public enum DesktopTaskStepKind
     ActivateControl,
     PressShortcut,
     TypeText,
-    CreateTextFile
+    CreateTextFile,
+    ListTextFiles,
+    ReadTextFile
 }
 
 public sealed record DesktopTaskStep(
