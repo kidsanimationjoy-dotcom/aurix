@@ -76,7 +76,7 @@ public partial class App : System.Windows.Application
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine("AURIX startup self-test failed: " + ex.GetType().Name);
+                Console.Error.WriteLine("AURIX startup self-test failed: " + ex);
                 exitCode = 1;
             }
 
