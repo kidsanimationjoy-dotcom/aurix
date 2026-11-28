@@ -100,6 +100,8 @@ public static class AiDesktopCommandParser
             "Windows Terminal" => new[] { "Windows Terminal", "Terminal" },
             "Discord" => new[] { "Discord" },
             "Spotify" => new[] { "Spotify" },
+            _ when displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) =>
+                new[] { displayName["window:".Length..].Trim() },
             _ => Array.Empty<string>()
         };
 
@@ -197,11 +199,12 @@ public static class AiDesktopCommandParser
 
     private static bool ExplicitlyRequestedButton(string button, string displayName, string userPrompt)
     {
-        if (displayName is not ("Notepad" or "Paint" or "Calculator"))
+        var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
             return false;
 
-        // Require an action verb followed by the exact button label and app.
-        // Browser, messaging, terminal and file-management actions remain blocked.
+        // Generic windows are allowed only by exact visible title. The user must
+        // name the target window and exact control in the same instruction.
         if (Regex.IsMatch(userPrompt,
             @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,40}\b(?:click|press|select|activate)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
@@ -214,7 +217,7 @@ public static class AiDesktopCommandParser
             var pattern = @"\b(?:click|press|select|activate)\b[\s\S]{0,48}(?<![\p{L}\p{N}_])" +
                 escapedButton +
                 @"(?:[""']?\s*button)?\s+(?:in|on|within|inside)\s+(?:the\s+)?" +
-                escapedAlias + @"\b";
+                escapedAlias + @"(?=$|[\s""'.,!?;:])";
             if (Regex.IsMatch(userPrompt, pattern,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                 return true;
@@ -385,6 +388,8 @@ public static class AiDesktopCommandParser
             {
                 RequireOnlyProperties(item, "kind", "app", "control", "text");
                 var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "enter text");
+                if (!ExplicitlyNamedWindowTarget(app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact visible window title to appear in the latest instruction.");
                 var control = RequiredString(item, "control", 1, 100).Trim();
                 var text = RequiredString(item, "text", 1, 1_000);
                 if (control.Length == 0)
@@ -404,19 +409,39 @@ public static class AiDesktopCommandParser
     }
 
 
+    private static bool ExplicitlyNamedWindowTarget(string displayName, string userPrompt)
+    {
+        if (!displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var title = displayName["window:".Length..].Trim();
+        return title.Length > 0 &&
+            userPrompt.Contains(title, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static (string DisplayName, string Executable, string[] ProcessNames) ResolveUiApp(string name, string action)
     {
         var app = ResolveApp(name);
-        // AI-proposed UI actions are limited to local apps with reviewable controls.
-        // Text entry remains separately restricted to Notepad by policy.
+        if (app.DisplayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return app;
+
+        // Known applications retain their existing narrow action policy.
         if (app.DisplayName is not ("Notepad" or "Paint" or "Calculator"))
-            throw new InvalidOperationException("AI-proposed UI actions are currently limited to Notepad, Paint and Calculator. " +
-                "AURIX will not " + action + " in browsers, messaging apps, terminals or file-management surfaces.");
+            throw new InvalidOperationException("For other applications, AURIX requires the exact visible window title using window:<title>. " +
+                "It will only use named, accessible UI controls and will ask before changing anything.");
         return app;
     }
 
     private static (string DisplayName, string Executable, string[] ProcessNames) ResolveApp(string name)
     {
+        if (name.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+        {
+            var title = name["window:".Length..].Trim();
+            if (title.Length is < 1 or > 72 || title.Any(char.IsControl))
+                throw new InvalidOperationException("AURIX requires a valid exact window title after window:.");
+            return ("window:" + title, string.Empty, Array.Empty<string>());
+        }
+
         if (DesktopTaskPlanner.TryGetApplication(name, out var app))
             return app;
         throw new InvalidOperationException("Codex proposed an app that AURIX does not support: " + name + ".");
