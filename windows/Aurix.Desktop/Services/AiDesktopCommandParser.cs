@@ -337,6 +337,38 @@ public static class AiDesktopCommandParser
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
+    private static bool ExplicitlyRequestedFileList(string folder, string userPrompt)
+    {
+        if (!DesktopFileService.IsSupportedFolder(folder)) return false;
+        var pattern = @"\b(?:list|show|find|display)\b[^.!?;\r\n]{0,48}\b(?:text files|\.txt files)\b[^.!?;\r\n]{0,32}\b(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        return Regex.Matches(userPrompt, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            .Cast<Match>().Any(match =>
+                !HasNegationBeforeAction(userPrompt, match.Index) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool ExplicitlyRequestedFileRead(string folder, string fileName, string userPrompt)
+    {
+        if (!DesktopFileService.IsSupportedFolder(folder) || !DesktopFileService.IsAllowedFileName(fileName))
+            return false;
+        var quotedPattern = @"\b(?:read|open|show|display)\b[^.!?;\r\n]{0,40}[\""'](?<filename>[^\""']+\.txt)[\""']\s+(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        foreach (Match match in Regex.Matches(userPrompt, quotedPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            if (HasNegationBeforeAction(userPrompt, match.Index)) continue;
+            if (match.Groups["filename"].Value.Equals(fileName, StringComparison.OrdinalIgnoreCase) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        var unquotedPattern = @"\b(?:read|open|show|display)\s+(?<filename>[A-Za-z0-9][A-Za-z0-9 _().-]{0,79}\.txt)\s+(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        foreach (Match match in Regex.Matches(userPrompt, unquotedPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            if (HasNegationBeforeAction(userPrompt, match.Index)) continue;
+            if (match.Groups["filename"].Value.Trim().Equals(fileName, StringComparison.OrdinalIgnoreCase) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
     private static bool ExplicitlyRequestedTextFile(string folder, string fileName, string content, string userPrompt)
     {
         var pattern = @"\bcreate\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""";
@@ -438,6 +470,30 @@ public static class AiDesktopCommandParser
                     "Activate " + control + " in " + app.DisplayName,
                     TargetApp: app.DisplayName,
                     TargetName: control);
+            }
+            case "list_text_files":
+            {
+                RequireOnlyProperties(item, "kind", "folder");
+                var folder = RequiredString(item, "folder", 1, 20);
+                if (!DesktopFileService.IsSupportedFolder(folder) || !ExplicitlyRequestedFileList(folder, userPrompt))
+                    throw new InvalidOperationException("AURIX can list text files only when the user explicitly names Desktop or Documents.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ListTextFiles,
+                    "List .txt files in " + folder,
+                    TargetApp: folder);
+            }
+            case "read_text_file":
+            {
+                RequireOnlyProperties(item, "kind", "folder", "filename");
+                var folder = RequiredString(item, "folder", 1, 20);
+                var fileName = RequiredString(item, "filename", 1, 84);
+                if (!ExplicitlyRequestedFileRead(folder, fileName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact .txt filename and Desktop/Documents folder in an explicit read request.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ReadTextFile,
+                    "Read " + fileName + " in " + folder,
+                    TargetApp: folder,
+                    TargetName: fileName);
             }
             case "create_text_file":
             {
