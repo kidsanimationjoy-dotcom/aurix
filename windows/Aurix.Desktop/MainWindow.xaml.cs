@@ -66,10 +66,10 @@ public partial class MainWindow : Window
                 .ToArray();
             var selected = voices.FirstOrDefault(item =>
                     item.VoiceInfo.Name.Equals(preferences.VoiceName, StringComparison.OrdinalIgnoreCase))
-                ?? voices.OrderByDescending(item =>
+                ?? voices.OrderByDescending(item => item.VoiceInfo.Gender == VoiceGender.Female)
+                    .ThenByDescending(item =>
                         item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ||
                         item.VoiceInfo.Name.Contains("Online", StringComparison.OrdinalIgnoreCase))
-                    .ThenByDescending(item => item.VoiceInfo.Gender == VoiceGender.Female)
                     .FirstOrDefault();
             if (selected is not null)
                 synthesizer.SelectVoice(selected.VoiceInfo.Name);
@@ -78,14 +78,15 @@ public partial class MainWindow : Window
             synthesizer.SpeakCompleted += SpeechSynthesizer_SpeakCompleted;
             _speechSynthesizer = synthesizer;
             if (selected is null)
-                AiConnectionStatusText.Text += " No enabled English Windows voice is installed. Open Voice Studio to check your options.";
+                VoiceStatusText.Text = "No enabled English Windows voice is installed. Open Windows speech settings and add an English voice.";
             else
-                AiConnectionStatusText.Text += $" Voice ready: {selected.VoiceInfo.Name}. Use Voice Studio to audition or change it.";
+                VoiceStatusText.Text = $"Selected voice: {selected.VoiceInfo.Name}. Preview or change it in Voice Studio.";
         }
         catch (Exception ex)
         {
             _speechSynthesizer = null;
-            AiConnectionStatusText.Text += " Speech output is unavailable: " + ex.Message;
+            if (VoiceStatusText is not null)
+                VoiceStatusText.Text = "Speech output is unavailable: " + ex.Message;
         }
     }
 
@@ -120,7 +121,8 @@ public partial class MainWindow : Window
         if (window.ShowDialog() == true)
         {
             InitializeSpeechSynthesizer();
-            TaskOutputText.Text = "Voice settings saved. AURIX will use the selected voice, rate and volume from now on.";
+            VoiceStatusText.Text = "Voice settings saved. AURIX will use this voice, rate and volume from now on.";
+            TaskOutputText.Text = "Voice settings saved.";
             ListeningStatusText.Text = "Voice updated. Test it with Voice Studio or ask AURIX a question.";
         }
     }
@@ -138,6 +140,7 @@ public partial class MainWindow : Window
             (nameof(VoiceDiagnosticsButton), VoiceDiagnosticsButton),
             (nameof(TestMicrophoneButton), TestMicrophoneButton),
             (nameof(VoiceSettingsButton), VoiceSettingsButton),
+            (nameof(VoiceStatusText), VoiceStatusText),
             (nameof(ShowCharacterButton), ShowCharacterButton),
             (nameof(ListeningStatusText), ListeningStatusText),
             (nameof(AiProviderCombo), AiProviderCombo),
