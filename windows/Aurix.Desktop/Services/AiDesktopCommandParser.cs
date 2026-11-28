@@ -246,10 +246,9 @@ public static class AiDesktopCommandParser
         return Regex.IsMatch(userPrompt, pattern, RegexOptions.CultureInvariant);
     }
 
-    private static bool ExplicitlyRequestedTextEntry(string control, string text, string userPrompt)
+    private static bool ExplicitlyRequestedTextEntry(string control, string text, string displayName, string userPrompt)
     {
-        if (!userPrompt.Contains("Notepad", StringComparison.OrdinalIgnoreCase) ||
-            !ContainsExactTextValue(text, userPrompt))
+        if (!ContainsExactTextValue(text, userPrompt))
             return false;
 
         if (Regex.IsMatch(userPrompt,
@@ -284,9 +283,15 @@ public static class AiDesktopCommandParser
             return false;
 
         var afterControl = afterValue[(controlMatch.Index + controlMatch.Length)..];
-        return Regex.IsMatch(afterControl,
-            @"^\s*[""']?\s*in\b[\s\S]{0,30}\bNotepad\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return ExplicitlyNamedWindowTarget(displayName, userPrompt) &&
+                Regex.IsMatch(afterControl, @"^\s*[""']?\s*in\b[\s\S]{0,80}$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        return displayName.Equals("Notepad", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(afterControl,
+                @"^\s*[""']?\s*in\b[\s\S]{0,30}\bNotepad\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     private static bool ExplicitlyRequestedTextFile(string folder, string fileName, string content, string userPrompt)
@@ -328,6 +333,8 @@ public static class AiDesktopCommandParser
             {
                 RequireOnlyProperties(item, "kind", "app");
                 var app = ResolveApp(RequiredString(item, "app", 1, 80));
+                if (string.IsNullOrWhiteSpace(app.Executable))
+                    throw new InvalidOperationException("AURIX cannot launch a window title. Ask it to inspect or interact with an already visible window instead.");
                 if (!ExplicitlyRequestedAppLaunch(app.DisplayName, userPrompt))
                     throw new InvalidOperationException("AURIX refuses to launch an app unless the user explicitly asked to open that app in the latest instruction.");
                 return new DesktopTaskStep(
@@ -394,7 +401,7 @@ public static class AiDesktopCommandParser
                 var text = RequiredString(item, "text", 1, 1_000);
                 if (control.Length == 0)
                     throw new InvalidOperationException("The proposed editable field name cannot be blank.");
-                if (!ExplicitlyRequestedTextEntry(control, text, userPrompt))
+                if (!ExplicitlyRequestedTextEntry(control, text, app.DisplayName, userPrompt))
                     throw new InvalidOperationException("AURIX refuses to enter model-invented text or target an unnamed field. The exact text and field must appear in the latest user instruction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.TypeText,
