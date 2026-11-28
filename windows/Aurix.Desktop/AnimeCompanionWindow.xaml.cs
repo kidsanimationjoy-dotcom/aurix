@@ -385,6 +385,28 @@ public partial class AnimeCompanionWindow : Window
         ClampToVirtualDesktop();
     }
 
+    private void UpdateGaze()
+    {
+        try
+        {
+            var cursor = System.Windows.Forms.Cursor.Position;
+            var cursorInWindow = PointFromScreen(new System.Windows.Point(cursor.X, cursor.Y));
+            var faceCenter = CharacterRig.TranslatePoint(
+                new System.Windows.Point(CharacterRig.Width / 2, CharacterRig.Height * 0.36), this);
+            var gazeX = Math.Clamp((cursorInWindow.X - faceCenter.X) / Math.Max(1, Width * 0.45), -1, 1);
+            var gazeY = Math.Clamp((cursorInWindow.Y - faceCenter.Y) / Math.Max(1, Height * 0.45), -1, 1);
+
+            Canvas.SetLeft(PupilLeft, 22.0 + gazeX * 1.5);
+            Canvas.SetLeft(PupilRight, 44.0 + gazeX * 1.5);
+            Canvas.SetTop(PupilLeft, 42.0 + gazeY * 1.0);
+            Canvas.SetTop(PupilRight, 42.0 + gazeY * 1.0);
+        }
+        catch (InvalidOperationException)
+        {
+            // The companion can still animate normally while WPF is reconnecting to the desktop.
+        }
+    }
+
     private void AnimateCharacter(object? sender, EventArgs e)
     {
         if (_isEntering)
@@ -401,6 +423,7 @@ public partial class AnimeCompanionWindow : Window
         }
 
         MoveTowardRoamingTarget();
+        UpdateGaze();
         var elapsed = (DateTime.UtcNow - _animationStart).TotalSeconds;
         var phase = elapsed * Math.PI * 2;
         var isSpeaking = _state.Equals("Speaking", StringComparison.OrdinalIgnoreCase);
