@@ -1,3 +1,4 @@
+using Aurix.Desktop;
 using Aurix.Desktop.Services;
 
 var passed = 0;
