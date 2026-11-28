@@ -7,6 +7,9 @@ using System.Text.Json;
 
 namespace Aurix.Desktop.Services;
 
+public sealed record ObsInputInfo(string Name, string Kind);
+public sealed record ObsSceneItem(int Id, string Name, bool Enabled);
+
 /// <summary>
 /// Small, local OBS WebSocket v5 client. It only exposes named OBS operations;
 /// credentials are held in memory for this connection and are never logged or persisted.
@@ -127,6 +130,109 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
         var data = GetResponseData(response.RootElement);
         var active = data.TryGetProperty("outputActive", out var value) && value.ValueKind == JsonValueKind.True;
         return active ? "Recording" : "Not recording";
+    }
+
+    public async Task<IReadOnlyList<ObsInputInfo>> GetAudioInputsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetInputList", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var inputs = new List<ObsInputInfo>();
+
+        if (data.TryGetProperty("inputs", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var input in list.EnumerateArray())
+            {
+                var name = TryReadString(input, "inputName");
+                var kind = TryReadString(input, "inputKind");
+                if (string.IsNullOrWhiteSpace(name))
+                    continue;
+
+                // Restrict the audio controls to known audio capture/output source kinds.
+                if (kind.Contains("audio", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Contains("wasapi", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Contains("coreaudio", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Contains("pulse", StringComparison.OrdinalIgnoreCase) ||
+                    kind.Contains("alsa", StringComparison.OrdinalIgnoreCase))
+                    inputs.Add(new ObsInputInfo(name, kind));
+            }
+        }
+
+        return inputs.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public async Task<bool> GetInputMuteAsync(string inputName, CancellationToken cancellationToken = default)
+    {
+        ValidateInputName(inputName);
+        using var response = await SendRequestAsync("GetInputMute", new { inputName }, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        return data.TryGetProperty("inputMuted", out var value) && value.ValueKind == JsonValueKind.True;
+    }
+
+    public async Task SetInputMuteAsync(string inputName, bool muted, CancellationToken cancellationToken = default)
+    {
+        ValidateInputName(inputName);
+        using var _ = await SendRequestAsync("SetInputMute", new { inputName, inputMuted = muted }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ObsSceneItem>> GetSceneItemsAsync(string sceneName, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256)
+            throw new ArgumentException("Choose a valid OBS scene name.", nameof(sceneName));
+
+        using var response = await SendRequestAsync("GetSceneItemList", new { sceneName }, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var items = new List<ObsSceneItem>();
+
+        if (data.TryGetProperty("sceneItems", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in list.EnumerateArray())
+            {
+                var id = item.TryGetProperty("sceneItemId", out var idValue) && idValue.TryGetInt32(out var parsedId)
+                    ? parsedId : -1;
+                var name = TryReadString(item, "sourceName");
+                var enabled = !item.TryGetProperty("sceneItemEnabled", out var enabledValue) ||
+                              enabledValue.ValueKind == JsonValueKind.True;
+                if (id >= 0 && !string.IsNullOrWhiteSpace(name))
+                    items.Add(new ObsSceneItem(id, name, enabled));
+            }
+        }
+
+        return items.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public async Task SetSceneItemEnabledAsync(
+        string sceneName, int sceneItemId, bool enabled, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256 || sceneItemId < 0)
+            throw new ArgumentException("Choose a valid scene and source.");
+        using var _ = await SendRequestAsync("SetSceneItemEnabled",
+            new { sceneName, sceneItemId, sceneItemEnabled = enabled }, cancellationToken);
+    }
+
+    public async Task<bool> GetStudioModeEnabledAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetStudioModeEnabled", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        return data.TryGetProperty("studioModeEnabled", out var value) && value.ValueKind == JsonValueKind.True;
+    }
+
+    public async Task SetStudioModeEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
+    {
+        using var _ = await SendRequestAsync("SetStudioModeEnabled", new { studioModeEnabled = enabled }, cancellationToken);
+    }
+
+    public async Task TriggerStudioModeTransitionAsync(CancellationToken cancellationToken = default)
+        => await SendRequestAndDisposeAsync("TriggerStudioModeTransition", null, cancellationToken);
+
+    private static string TryReadString(JsonElement element, string propertyName)
+        => element.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
+
+    private static void ValidateInputName(string inputName)
+    {
+        if (string.IsNullOrWhiteSpace(inputName) || inputName.Length > 256)
+            throw new ArgumentException("Choose a valid OBS input name.", nameof(inputName));
     }
 
     public async Task SwitchSceneAsync(string sceneName, CancellationToken cancellationToken = default)
