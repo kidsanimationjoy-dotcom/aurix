@@ -24,11 +24,13 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
         if (endpoint is null || (endpoint.Scheme != "ws" && endpoint.Scheme != "wss"))
             throw new ArgumentException("Use a ws:// or wss:// OBS WebSocket address.", nameof(endpoint));
 
-        if (endpoint.Scheme == "ws" &&
-            !endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
-            !IPAddress.TryParse(endpoint.Host, out var address) ||
-            endpoint.Scheme == "ws" && IPAddress.TryParse(endpoint.Host, out address) && !IPAddress.IsLoopback(address))
-            throw new InvalidOperationException("For safety, an unencrypted OBS connection must use localhost or a loopback IP. Use wss:// for a remote endpoint.");
+        if (endpoint.Scheme == "ws")
+        {
+            var isLocalhost = endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+            var isLoopbackIp = IPAddress.TryParse(endpoint.Host, out var address) && IPAddress.IsLoopback(address);
+            if (!isLocalhost && !isLoopbackIp)
+                throw new InvalidOperationException("For safety, an unencrypted OBS connection must use localhost or a loopback IP. Use wss:// for a remote endpoint.");
+        }
 
         if (password.Length > 512)
             throw new ArgumentException("OBS password is too long.", nameof(password));
@@ -99,6 +101,15 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
             }
         }
         return names;
+    }
+
+    public async Task<string> GetCurrentProgramSceneAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetCurrentProgramScene", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        return data.TryGetProperty("currentProgramSceneName", out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? string.Empty
+            : string.Empty;
     }
 
     public async Task<string> GetStreamStatusAsync(CancellationToken cancellationToken = default)
