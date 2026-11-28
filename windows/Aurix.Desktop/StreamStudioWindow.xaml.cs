@@ -153,7 +153,7 @@ public partial class StreamStudioWindow : Window
         {
             OverlayStatusText.Text = "Generating the local overlay file…";
             var htmlPath = StudioOverlayService.WriteLowerThird(title, subtitle, theme);
-            var sourceName = $"AURIX Lower Third {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+            var sourceName = $"AURIX Lower Third {DateTime.Now:yyyy-MM-dd HH:mm:ss} {Guid.NewGuid():N}";
             OverlayStatusText.Text = "Adding the generated overlay to OBS…";
             var createdSceneItemId = await _obs.CreateLocalBrowserSourceAsync(scene, sourceName, htmlPath);
 
