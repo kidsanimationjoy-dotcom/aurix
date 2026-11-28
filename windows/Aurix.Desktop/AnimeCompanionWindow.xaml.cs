@@ -39,7 +39,7 @@ public partial class AnimeCompanionWindow : Window
         RingInner.RenderTransform = _innerRotation;
         RingCore.RenderTransform = motion;
 
-        var imagePath = Path.Combine(AppContext.BaseDirectory, "Assets", "aurix-hud.jpg");
+        var imagePath = HudImageAsset.EnsureInstalled();
         if (File.Exists(imagePath))
         {
             var bitmap = new BitmapImage();
