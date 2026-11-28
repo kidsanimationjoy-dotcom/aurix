@@ -11,10 +11,15 @@ public partial class StreamStudioWindow : Window
     private bool _refreshingControls;
     private IReadOnlyList<ObsInputInfo> _audioInputs = Array.Empty<ObsInputInfo>();
     private IReadOnlyList<ObsSceneItem> _sceneItems = Array.Empty<ObsSceneItem>();
+    private IReadOnlyList<ObsTransitionInfo> _transitions = Array.Empty<ObsTransitionInfo>();
 
     public StreamStudioWindow()
     {
         InitializeComponent();
+        AudioVolumeSlider.ValueChanged += (_, _) =>
+            AudioVolumeValueText.Text = $"{Math.Round(AudioVolumeSlider.Value * 100):0}%";
+        TransitionDurationSlider.ValueChanged += (_, _) =>
+            TransitionDurationText.Text = $"{(int)TransitionDurationSlider.Value} ms";
         SetConnectedControls(false);
     }
 
@@ -67,8 +72,16 @@ public partial class StreamStudioWindow : Window
             SourceSceneCombo.ItemsSource = null;
             AudioInputCombo.ItemsSource = null;
             SourceItemsList.ItemsSource = null;
+            TransitionCombo.ItemsSource = null;
+            AudioVolumeSlider.Value = 1;
+            AudioVolumeSlider.IsEnabled = false;
+            ApplyAudioVolumeButton.IsEnabled = false;
+            ApplyTransitionButton.IsEnabled = false;
+            ApplyTransitionDurationButton.IsEnabled = false;
+            TransitionStatusText.Text = "Transition details unavailable.";
             _audioInputs = Array.Empty<ObsInputInfo>();
             _sceneItems = Array.Empty<ObsSceneItem>();
+            _transitions = Array.Empty<ObsTransitionInfo>();
             StatusText.Text = "Disconnected. The OBS password was not saved.";
             SetBusy(false);
         }
@@ -114,6 +127,7 @@ public partial class StreamStudioWindow : Window
         await RefreshAudioInputsAsync();
         await RefreshSceneItemsAsync();
         await RefreshStudioModeAsync();
+        await RefreshTransitionsAsync();
         StatusText.Text = $"Connected to OBS. {scenes.Count} scene(s), {_audioInputs.Count} audio input(s). All displayed states were read from OBS.";
         UpdateInteractiveControls();
     }
@@ -155,12 +169,24 @@ public partial class StreamStudioWindow : Window
                 : "Unmuted in OBS. AURIX can mute this input after confirmation.";
             ToggleAudioMuteButton.Content = muted ? "Unmute selected input" : "Mute selected input";
             ToggleAudioMuteButton.IsEnabled = !_busy;
+            var volume = await _obs.GetInputVolumeAsync(input.Name);
+            _refreshingControls = true;
+            try
+            {
+                AudioVolumeSlider.Value = Math.Clamp(volume, 0, 2);
+                AudioVolumeValueText.Text = $"{Math.Round(volume * 100):0}%";
+            }
+            finally { _refreshingControls = false; }
+            AudioVolumeSlider.IsEnabled = !_busy;
+            ApplyAudioVolumeButton.IsEnabled = !_busy;
         }
         catch (Exception ex)
         {
             AudioInputNameText.Text = input.Name;
             AudioMuteStatusText.Text = "Could not read mute state: " + ex.Message;
             ToggleAudioMuteButton.IsEnabled = false;
+            AudioVolumeSlider.IsEnabled = false;
+            ApplyAudioVolumeButton.IsEnabled = false;
         }
     }
 
@@ -184,6 +210,32 @@ public partial class StreamStudioWindow : Window
         }
         catch (Exception ex) { StatusText.Text = "Could not refresh audio inputs: " + ex.Message; }
         finally { SetBusy(false); }
+    }
+
+    private async void ApplyAudioVolumeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || AudioInputCombo.SelectedItem is not ObsInputInfo input)
+            return;
+
+        var requestedVolume = Math.Clamp(AudioVolumeSlider.Value, 0, 2);
+        var percentage = Math.Round(requestedVolume * 100);
+        if (!Confirm($"Set the OBS input “{input.Name}” to {percentage:0}% volume?"))
+        {
+            await RefreshAudioMuteStateAsync(input);
+            return;
+        }
+
+        await RunObsActionAsync(async () =>
+        {
+            await _obs.SetInputVolumeAsync(input.Name, requestedVolume);
+            var verified = await _obs.GetInputVolumeAsync(input.Name);
+            if (Math.Abs(verified - requestedVolume) > 0.02)
+                throw new InvalidOperationException("OBS did not confirm the requested input volume.");
+
+            await RefreshAudioMuteStateAsync(input);
+            AudioVolumeValueText.Text = $"{Math.Round(verified * 100):0}%";
+            StatusText.Text = $"OBS confirmed “{input.Name}” volume is {Math.Round(verified * 100):0}%.";
+        }, "Audio volume change");
     }
 
     private async void ToggleAudioMuteButton_Click(object sender, RoutedEventArgs e)
@@ -392,6 +444,79 @@ public partial class StreamStudioWindow : Window
         }, "Studio Mode change");
     }
 
+    private async Task RefreshTransitionsAsync()
+    {
+        var transitions = await _obs.GetSceneTransitionsAsync();
+        var current = await _obs.GetCurrentSceneTransitionAsync();
+        _transitions = transitions;
+
+        _refreshingControls = true;
+        try
+        {
+            TransitionCombo.ItemsSource = transitions;
+            TransitionCombo.DisplayMemberPath = nameof(ObsTransitionInfo.Name);
+            TransitionCombo.SelectedItem = transitions.FirstOrDefault(item =>
+                string.Equals(item.Name, current.Name, StringComparison.OrdinalIgnoreCase));
+            if (current.DurationMilliseconds is int duration)
+                TransitionDurationSlider.Value = Math.Clamp(duration, 50, 20_000);
+        }
+        finally { _refreshingControls = false; }
+
+        TransitionStatusText.Text = string.IsNullOrWhiteSpace(current.Name)
+            ? "OBS did not return a current transition."
+            : current.IsConfigurable
+                ? $"Current transition: {current.Name}. Duration: {(current.DurationMilliseconds is int ms ? ms + " ms" : "not reported")}."
+                : $"Current transition: {current.Name}. OBS reports its duration as fixed.";
+
+        TransitionCombo.IsEnabled = !_busy && transitions.Count > 0;
+        ApplyTransitionButton.IsEnabled = !_busy && transitions.Count > 0;
+        TransitionDurationSlider.IsEnabled = !_busy && current.IsConfigurable;
+        ApplyTransitionDurationButton.IsEnabled = !_busy && current.IsConfigurable;
+    }
+
+    private async void TransitionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_busy || _refreshingControls || TransitionCombo.SelectedItem is not ObsTransitionInfo)
+            return;
+        ApplyTransitionButton.IsEnabled = _obs.IsConnected;
+    }
+
+    private async void ApplyTransitionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || TransitionCombo.SelectedItem is not ObsTransitionInfo selected)
+            return;
+        if (!Confirm($"Set “{selected.Name}” as the active OBS scene transition?"))
+            return;
+
+        await RunObsActionAsync(async () =>
+        {
+            await _obs.SetCurrentSceneTransitionAsync(selected.Name);
+            var current = await _obs.GetCurrentSceneTransitionAsync();
+            if (!string.Equals(current.Name, selected.Name, StringComparison.Ordinal))
+                throw new InvalidOperationException("OBS did not confirm the requested transition.");
+            await RefreshTransitionsAsync();
+            StatusText.Text = $"OBS confirmed “{selected.Name}” as the active transition.";
+        }, "Scene transition change");
+    }
+
+    private async void ApplyTransitionDurationButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        var duration = Math.Clamp((int)Math.Round(TransitionDurationSlider.Value), 50, 20_000);
+        if (!Confirm($"Set the active OBS transition duration to {duration} milliseconds?"))
+            return;
+
+        await RunObsActionAsync(async () =>
+        {
+            await _obs.SetCurrentSceneTransitionDurationAsync(duration);
+            var current = await _obs.GetCurrentSceneTransitionAsync();
+            if (!current.IsConfigurable || current.DurationMilliseconds != duration)
+                throw new InvalidOperationException("OBS did not confirm the requested transition duration.");
+            await RefreshTransitionsAsync();
+            StatusText.Text = $"OBS confirmed the transition duration is {duration} milliseconds.";
+        }, "Transition duration change");
+    }
+
     private async void TransitionButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || StudioModeCheckBox.IsChecked != true) return;
@@ -438,6 +563,10 @@ public partial class StreamStudioWindow : Window
         StartStreamButton.IsEnabled = connected;
         StopStreamButton.IsEnabled = connected;
         StudioModeCheckBox.IsEnabled = connected;
+        TransitionCombo.IsEnabled = connected && _transitions.Count > 0;
+        ApplyTransitionButton.IsEnabled = connected && _transitions.Count > 0;
+        AudioVolumeSlider.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
+        ApplyAudioVolumeButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         UpdateSourceSelection();
     }
 
@@ -457,6 +586,11 @@ public partial class StreamStudioWindow : Window
         StopStreamButton.IsEnabled = connected && StreamStatusText.Text == "Streaming";
         StudioModeCheckBox.IsEnabled = connected;
         TransitionButton.IsEnabled = connected && StudioModeCheckBox.IsChecked == true;
+        TransitionCombo.IsEnabled = connected && _transitions.Count > 0;
+        ApplyTransitionButton.IsEnabled = connected && _transitions.Count > 0;
+        AudioVolumeSlider.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
+        ApplyAudioVolumeButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
+        ApplyTransitionDurationButton.IsEnabled = connected && TransitionDurationSlider.IsEnabled;
         ToggleAudioMuteButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         UpdateSourceSelection();
     }
@@ -474,6 +608,11 @@ public partial class StreamStudioWindow : Window
             StartStreamButton.IsEnabled = false;
             StopStreamButton.IsEnabled = false;
             ToggleAudioMuteButton.IsEnabled = false;
+            AudioVolumeSlider.IsEnabled = false;
+            ApplyAudioVolumeButton.IsEnabled = false;
+            ApplyTransitionButton.IsEnabled = false;
+            ApplyTransitionDurationButton.IsEnabled = false;
+            TransitionCombo.IsEnabled = false;
             ToggleSourceButton.IsEnabled = false;
             TransitionButton.IsEnabled = false;
             StudioModeCheckBox.IsEnabled = false;
