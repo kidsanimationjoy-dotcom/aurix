@@ -26,10 +26,12 @@ For unencrypted `ws://`, AURIX allows only localhost or a loopback IP. Use `wss:
 - **Live & Scenes:** inspect scenes and the current program scene; switch scenes; read live and recording status; start/stop recording; start/stop a live broadcast.
 - **Audio:** inspect OBS audio inputs, read mute and volume states, mute/unmute a selected input, and set its volume within AURIX's conservative 0–200% control range.
 - **Sources & Studio Mode:** inspect sources in a selected scene, show/hide one selected source, enable/disable Studio Mode, take preview to program, select an OBS scene transition, and set a configurable transition duration (50–20,000 ms).
+- **Overlays:** build a branded lower-third from your own title and subtitle, select Azure/Gold/Graphite styling, preview the text, then add it to the selected OBS scene as a local Browser Source. The HTML is generated locally, user text is HTML-encoded, and AURIX verifies the new source appears in OBS.
+- **Performance:** read OBS-reported CPU usage, memory, available recording disk, render FPS, average frame-render time and skipped-frame counters.
 
 AURIX asks before changes that affect the scene, source visibility, stream, recording, audio mute/volume, Studio Mode or transition. It checks the resulting state in OBS before reporting the change as confirmed. Taking preview to program or starting a live broadcast can affect what viewers see, so those actions receive clear confirmation prompts.
 
-**Not included in this build:** Twitch OAuth and chat moderation, Discord bot integration, custom overlay generation, stream analytics dashboards and cross-service creator workflows. Those are separate integrations, not features that this OBS connection silently provides. Studio requires OBS Studio with obs-websocket v5 enabled.
+**Not included in this build:** Twitch OAuth/chat moderation, Discord bot integration, advanced animated overlay packs, stream analytics history/dashboards and cross-service creator workflows. Those still require separate platform integrations. Those are separate integrations, not features that this OBS connection silently provides. Studio requires OBS Studio with obs-websocket v5 enabled.
 
 ## Check laptop readiness before enabling hands-free
 
