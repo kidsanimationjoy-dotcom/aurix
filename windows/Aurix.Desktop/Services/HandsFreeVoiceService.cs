@@ -22,7 +22,6 @@ public sealed class HandsFreeVoiceService : IDisposable
     private readonly object _gate = new();
     private SpeechRecognitionEngine? _engine;
     private Grammar? _wakeGrammar;
-    private ClapWakeGate? _clapWakeGate;
     private bool _disposed;
     private DateTime _lastHypothesisStatusAt = DateTime.MinValue;
     private ListeningState _state = ListeningState.Stopped;
@@ -61,11 +60,6 @@ public sealed class HandsFreeVoiceService : IDisposable
             var engine = new SpeechRecognitionEngine(recognizer);
             try
             {
-                _clapWakeGate = new ClapWakeGate();
-                _clapWakeGate.ClapDetected += OnClapDetected;
-                _clapWakeGate.InputLevelChanged += OnMicrophoneInputLevelChanged;
-                _clapWakeGate.Faulted += OnClapGateFaulted;
-                _clapWakeGate.Start();
 
                 var builder = new GrammarBuilder { Culture = recognizer.Culture };
                 builder.Append(new Choices("AURIX", "Hey AURIX", "ORIX", "Hey ORIX", "AURICKS", "Hey AURICKS"));
@@ -95,21 +89,17 @@ public sealed class HandsFreeVoiceService : IDisposable
                 engine.Dispose();
                 _engine = null;
                 _wakeGrammar = null;
-                var failedGate = _clapWakeGate;
-                _clapWakeGate = null;
-                DisposeClapGate(failedGate);
-                _state = ListeningState.Stopped;
+_state = ListeningState.Stopped;
                 throw;
             }
         }
 
-        StatusChanged?.Invoke($"HANDS-FREE ACTIVE — microphone: {_clapWakeGate?.CaptureDeviceName ?? "Windows default input"}. Clap once, then say “AURIX”. Live input level is shown here; sound is processed locally.");
+        StatusChanged?.Invoke("HANDS-FREE ACTIVE — say “AURIX” or “Hey AURIX” to activate. Only a confirmed wake phrase starts command capture; microphone audio stays local.");
     }
 
     private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
     {
         SpeechRecognitionEngine? engine;
-        var authorisedByClap = false;
         string phrase = e.Result?.Text?.Trim() ?? string.Empty;
 
         lock (_gate)
@@ -117,20 +107,14 @@ public sealed class HandsFreeVoiceService : IDisposable
             if (_disposed || _state != ListeningState.WaitingForWakeWord)
                 return;
 
-            // Keep the accepted phrases narrow while allowing common pronunciation variants.
+            // Only a high-confidence match against the narrow wake grammar
+            // can activate one command capture. Ambient noise and partial
+            // hypotheses never create a task.
             if (e.Result is null || !WakePhrasePolicy.IsAccepted(phrase, e.Result.Confidence))
                 return;
 
-            authorisedByClap = _clapWakeGate?.ConsumeWakeAuthorization() == true;
-            if (authorisedByClap)
-                _state = ListeningState.SwitchingToCommand;
+            _state = ListeningState.SwitchingToCommand;
             engine = _engine;
-        }
-
-        if (!authorisedByClap)
-        {
-            StatusChanged?.Invoke("Clap first, then say “AURIX” within eight seconds.");
-            return;
         }
 
         try
@@ -139,8 +123,6 @@ public sealed class HandsFreeVoiceService : IDisposable
         }
         catch (InvalidOperationException ex)
         {
-            // A failed transition must never leave the UI claiming that a
-            // microphone listener is healthy when the recognizer is not.
             StopAfterRecognitionFailure(engine, $"AURIX could not switch into command mode: {ex.Message}");
         }
     }
@@ -184,7 +166,6 @@ public sealed class HandsFreeVoiceService : IDisposable
         string? status = null;
         var wakePhraseAccepted = false;
         SpeechRecognitionEngine? engineToDispose = null;
-        ClapWakeGate? gateToDispose = null;
 
         lock (_gate)
         {
@@ -206,7 +187,6 @@ public sealed class HandsFreeVoiceService : IDisposable
                 {
                     // Pause recognition while AURIX speaks its greeting. The
                     // microphone is not in dictation mode until that greeting ends.
-                    _clapWakeGate?.Disarm();
                     _state = ListeningState.WaitingForGreeting;
                     status = "AURIX heard you. What would you like me to do, boss?";
                     wakePhraseAccepted = true;
@@ -218,7 +198,6 @@ public sealed class HandsFreeVoiceService : IDisposable
                         command = recognitionResult.Text?.Trim();
 
                     // Return to the clap-gated wake grammar immediately after one command.
-                    _clapWakeGate?.Disarm();
                     _engine.UnloadAllGrammars();
                     if (_wakeGrammar is null)
                         throw new InvalidOperationException("The AURIX wake phrase grammar is unavailable.");
@@ -242,15 +221,12 @@ public sealed class HandsFreeVoiceService : IDisposable
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
-                gateToDispose = _clapWakeGate;
-                _clapWakeGate = null;
                 status = $"Hands-free voice stopped and the microphone was released: {ex.Message}";
             }
         }
 
         if (engineToDispose is not null)
             DisposeEngine(engineToDispose);
-        DisposeClapGate(gateToDispose);
 
         if (!string.IsNullOrWhiteSpace(status))
             StatusChanged?.Invoke(status);
@@ -295,37 +271,9 @@ public sealed class HandsFreeVoiceService : IDisposable
             StatusChanged?.Invoke("AURIX is listening for one instruction…");
     }
 
-    private void OnClapDetected()
-        => StatusChanged?.Invoke("Clap detected. Say “AURIX” within eight seconds.");
-
-    private void OnMicrophoneInputLevelChanged(int inputLevel)
-    {
-        var signal = inputLevel < 2
-            ? "very quiet — check the selected Windows input and microphone volume"
-            : $"detected ({inputLevel}% peak)";
-        StatusChanged?.Invoke($"Microphone input {signal}. Clap once, then say “AURIX”.");
-    }
-
-    private void OnClapGateFaulted(string message)
-    {
-        SpeechRecognitionEngine? engine;
-        lock (_gate) engine = _engine;
-        StopAfterRecognitionFailure(engine, "Local clap detection failed: " + message);
-    }
-
-    private void DisposeClapGate(ClapWakeGate? gate)
-    {
-        if (gate is null) return;
-        gate.ClapDetected -= OnClapDetected;
-        gate.InputLevelChanged -= OnMicrophoneInputLevelChanged;
-        gate.Faulted -= OnClapGateFaulted;
-        gate.Dispose();
-    }
-
     private void StopAfterRecognitionFailure(SpeechRecognitionEngine? expectedEngine, string message)
     {
         SpeechRecognitionEngine? engineToDispose = null;
-        ClapWakeGate? gateToDispose = null;
 
         lock (_gate)
         {
@@ -337,14 +285,11 @@ public sealed class HandsFreeVoiceService : IDisposable
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
-                gateToDispose = _clapWakeGate;
-                _clapWakeGate = null;
             }
         }
 
         if (engineToDispose is not null)
             DisposeEngine(engineToDispose);
-        DisposeClapGate(gateToDispose);
 
         StatusChanged?.Invoke(engineToDispose is null
             ? "AURIX voice state changed during a microphone transition. Check the listening indicator."
@@ -364,11 +309,10 @@ public sealed class HandsFreeVoiceService : IDisposable
     public void Dispose()
     {
         SpeechRecognitionEngine? engine;
-        ClapWakeGate? clapGate;
 
         lock (_gate)
         {
-            if (_disposed && _engine is null && _clapWakeGate is null)
+            if (_disposed && _engine is null)
                 return;
 
             _disposed = true;
@@ -376,13 +320,10 @@ public sealed class HandsFreeVoiceService : IDisposable
             engine = _engine;
             _engine = null;
             _wakeGrammar = null;
-            clapGate = _clapWakeGate;
-            _clapWakeGate = null;
         }
 
         if (engine is not null)
             DisposeEngine(engine);
-        DisposeClapGate(clapGate);
 
         StatusChanged?.Invoke("AURIX wake-word listening is paused. The microphone is no longer in use.");
     }
