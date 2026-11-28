@@ -21,6 +21,11 @@ public static class DesktopFileService
            (folderName.Equals("Desktop", StringComparison.OrdinalIgnoreCase) ||
             folderName.Equals("Documents", StringComparison.OrdinalIgnoreCase));
 
+    public static bool IsCredentialLikeFileName(string? fileName)
+        => !string.IsNullOrWhiteSpace(fileName) &&
+           Regex.IsMatch(fileName, @"\b(password|passcode|credential|token|secret|recovery|private key)\b",
+               RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
     public static bool IsAllowedFileName(string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 84 ||
@@ -66,8 +71,12 @@ public static class DesktopFileService
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var info = new FileInfo(path);
+                    if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                        return null;
                     return $"{info.Name} — {info.Length:N0} bytes — modified {info.LastWriteTime}";
                 })
+                .Where(line => line is not null)
+                .Cast<string>()
                 .ToArray();
             if (files.Length == 0)
                 return new(true, $"There are no .txt files in your {folderName} folder.");
@@ -93,8 +102,7 @@ public static class DesktopFileService
     {
         if (!IsAllowedFileName(fileName))
             return new(false, "AURIX can read only simple .txt filenames inside Desktop or Documents.");
-        if (Regex.IsMatch(fileName, @"\b(password|passcode|credential|token|secret|recovery|private key)\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        if (IsCredentialLikeFileName(fileName))
             return new(false, "AURIX will not read a file whose name suggests it may contain credentials or secrets.");
         if (!TryResolveTargetPath(folderName, fileName, out var path) || !File.Exists(path))
             return new(false, $"AURIX could not find {fileName} in your {folderName} folder.");
@@ -102,6 +110,8 @@ public static class DesktopFileService
         try
         {
             var info = new FileInfo(path);
+            if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                return new(false, "AURIX will not follow a shortcut or reparse point when reading files.");
             if (info.Length > 64 * 1024)
                 return new(false, "AURIX limits one text-file read to 64 KB. Open a smaller file or split it into sections.");
             var prompt = $"Approve reading this text file?\n\nFolder: {folderName}\nFile: {path}\nSize: {info.Length:N0} bytes\n\nAURIX will display the contents in this app. It will not upload the file or change it.";
@@ -109,6 +119,10 @@ public static class DesktopFileService
                 return new(false, "File reading was declined. The file was not opened.");
 
             cancellationToken.ThrowIfCancellationRequested();
+            var refreshedInfo = new FileInfo(path);
+            if (!refreshedInfo.Exists || (refreshedInfo.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                refreshedInfo.Length > 64 * 1024)
+                return new(false, "The file changed after approval. AURIX stopped without reading it.");
             var text = File.ReadAllText(path, new UTF8Encoding(false, true));
             if (text.Any(ch => char.IsControl(ch) && ch is not ('\r' or '\n' or '\t')))
                 return new(false, "AURIX stopped because this file contains non-text control characters.");
