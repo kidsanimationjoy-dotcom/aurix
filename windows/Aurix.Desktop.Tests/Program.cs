@@ -3,6 +3,13 @@ using Aurix.Desktop.Services;
 var passed = 0;
 var failed = 0;
 
+Check("OBS WebSocket v5 authentication matches the published protocol example",
+    ObsWebSocketClient.ComputeAuthenticationResponse(
+        "supersecretpassword",
+        "lM1GncleQOaCu9lT1yeUZhFYnqhsLLP1G5lAGo3ixaI=",
+        "+IxH4CnCiqpX1rM9scsNynZzbOe4KhDeYcTNS3PDaeY=") ==
+    "1Ct943GAT+6YQUUX47Ia/ncufilbe6+oD6lY+5kaCu4=");
+
 void Check(string name, bool condition)
 {
     if (!condition)
