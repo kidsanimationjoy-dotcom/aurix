@@ -227,6 +227,31 @@ public static class AiDesktopCommandParser
     }
 
 
+    private static bool ExplicitlyRequestedControl(string control, string displayName, string userPrompt)
+    {
+        var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
+            return false;
+        if (isExactWindow && !ExplicitlyNamedWindowTarget(displayName, userPrompt))
+            return false;
+        if (Regex.IsMatch(userPrompt,
+            @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,40}\b(?:activate|open|click|press|select|choose)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return false;
+
+        var escapedControl = Regex.Escape(control.Trim());
+        foreach (var alias in GetApplicationAliases(displayName))
+        {
+            var escapedAlias = Regex.Escape(alias);
+            var pattern = @"\b(?:activate|open|click|press|select|choose)\b[\s\S]{0,60}(?<![\p{L}\p{N}_])" +
+                escapedControl +
+                @"(?![\p{L}\p{N}_])(?:[\""']?\s*(?:tab|menu item|link|checkbox|radio button|item|control))?\s+(?:in|on|within|inside)\s+(?:the\s+)?" +
+                escapedAlias + @"(?=$|[\s\""'.,!?;:])";
+            if (Regex.IsMatch(userPrompt, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                return true;
+        }
+        return false;
+    }
     private static bool ContainsExactTargetLabel(string label, string userPrompt, string allowedContinuation)
     {
         var escapedLabel = Regex.Escape(label.Trim());
@@ -376,6 +401,25 @@ public static class AiDesktopCommandParser
                     "Click button “" + button + "” in " + app.DisplayName,
                     TargetApp: app.DisplayName,
                     TargetName: button);
+            }
+            case "activate_control":
+            {
+                RequireOnlyProperties(item, "kind", "app", "control");
+                var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "activate controls");
+                var control = RequiredString(item, "control", 1, 120).Trim();
+                if (control.Length == 0)
+                    throw new InvalidOperationException("Name the exact control to activate.");
+                if (DestructiveButton.IsMatch(control) || ExternalImpactButton.IsMatch(control) ||
+                    Regex.IsMatch(control, @"\b(password|passcode|pin|security code|otp|token|secret|recovery code)\b",
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    throw new InvalidOperationException("AURIX refuses controls that may be destructive, external-impact or sensitive.");
+                if (!ExplicitlyRequestedControl(control, app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact control and target window to be named in an explicit activation request.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ActivateControl,
+                    "Activate " + control + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    TargetName: control);
             }
             case "create_text_file":
             {
