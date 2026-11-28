@@ -9,18 +9,23 @@ The primary product is a reliable Windows computer copilot. The character, voice
 ## Implemented in the current rebuild branch
 
 - Hands-free activation no longer requires a clap. AURIX listens for the narrow local wake grammar and opens one-command dictation only after an accepted wake phrase.
-- Removed the repetitive “Yes, boss” wake greeting. The assistant prompt now requests a calm, confident, natural personality and follow-up context.
-- Startup selects an installed English female Windows speech voice when one is available; if none is installed, the UI reports that limitation rather than pretending the voice changed. Voice quality still requires listening tests on the target PC.
-- Replaced the flattened male PNG with an original layered female vector companion. The head, arms, legs, eyes and mouth have independent transforms; the companion is compact, enters from above, tracks the desktop pointer with its gaze and can roam with a simple walking cycle.
-- Added guarded UI Automation targeting for an exact visible window title using the `window:<title>` target. Named controls must be unique and accessible; text entry requires exact user-provided text, a non-sensitive field and approval. External-impact buttons are rejected by the AI proposal parser, destructive controls are blocked by the executor, and all approved actions are re-resolved before execution.
+- Removed the canned “Yes, boss” greeting. The assistant prompt requests a natural, calm, confident personality and bounded follow-up context.
+- Added Voice Studio: enumerate enabled English Windows voices, prioritize female options, preview the selected voice, tune rate/volume and save the preference. Startup uses the saved selection or prefers an available English female voice; if no female voice is installed, it reports the limitation.
+- Spoken output removes Markdown markers, code blocks and raw URLs before sending text to Windows speech synthesis. This improves readability but does not change the underlying TTS engine quality.
+- Replaced the flattened male PNG with an original layered female vector companion. Its head, arms, legs, eyes and mouth have independent transforms; it is compact, descends from above on every wake phrase, tracks the desktop pointer with its gaze and can roam with a simple walking cycle.
+- Expanded desktop interaction to exact visible window titles using `window:<title>`. In addition to buttons and editable fields, the AI planner can propose activation of named tabs, menu items, links, list items, checkboxes and radio buttons exposed by Windows UI Automation. Every target must be unique, exact and revalidated after approval.
+- Added a restricted keyboard shortcut action (e.g. Ctrl+S, Ctrl+F, Ctrl+Z, F5) that requires explicit user wording and a fresh approval, re-resolves the exact target and verifies that window is the foreground window before sending the shortcut.
+- Added bounded text-file listing and reading within the current user's Desktop/Documents folders. Listing only shows top-level `.txt` names and metadata; reading one exact `.txt` file requires approval, is size-limited, blocks credential-like filenames and refuses reparse points.
+- Expanded AURIX Studio's OBS WebSocket v5 control room with scenes, streaming/recording controls, audio input mute and conservative 0–200% volume adjustment, scene-source visibility, Studio Mode, configurable transition selection/duration, and preview-to-program transition. The app checks OBS state after a change.
 
 ## Current limitations that remain
 
 - AURIX still needs a configured local AI provider (OpenJarvis, Ollama with a model, or a paired Codex provider) to reason conversationally and propose AI-driven tasks. The desktop app does not ship a cloud AI model.
-- Generic window control is limited to controls exposed by Windows UI Automation. It is not yet universal screenshot understanding or unrestricted mouse/keyboard control.
-- The companion's mouth movement is a simple speech animation, not phoneme-accurate lip-sync. Pointer gaze is not semantic understanding of every object on screen.
-- Wake phrase reliability, voice quality, roaming smoothness and UI Automation compatibility still need real-device testing on the user's Windows laptop.
-
+- General window control remains limited to controls exposed by Windows UI Automation and the restricted foreground shortcut list. This is not yet universal screenshot understanding, unrestricted coordinate input or complete control of every application.
+- The Studio module currently controls OBS locally. Twitch OAuth/chat moderation, Discord bot integration, overlay generation, stream analytics and cross-service creator workflows remain separate integrations and are not included yet.
+- The companion's mouth movement is a simple speech animation, not phoneme-accurate lip-sync. Pointer gaze is not semantic recognition of every object on screen.
+- Voice quality depends on voices installed in Windows. Voice Studio can preview and select them but does not manufacture a neural voice if the machine only has basic SAPI voices.
+- Wake phrase reliability, the installed voice's clarity, OBS behavior and animation smoothness still need testing on the user's actual Windows PC.
 ## Non-negotiable experience
 
 - A user can type a request even when the microphone is unavailable.
