@@ -1092,13 +1092,17 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         if (_speechSynthesizer is null || string.IsNullOrWhiteSpace(answer))
             return;
 
+        var spoken = SpeechTextFormatter.ToSpeakableText(answer);
+        if (spoken.Length == 0)
+        {
+            SetCompanionIdle();
+            return;
+        }
+
         try
         {
             _speechSynthesizer.SpeakAsyncCancelAll();
             ShowCompanionCharacter("Speaking", "AURIX is speaking");
-            var spoken = SpeechTextFormatter.ToSpeakableText(answer);
-            if (spoken.Length == 0)
-                return;
             _speechSynthesizer.SpeakAsync(spoken);
         }
         catch
