@@ -231,6 +231,25 @@ Acceptance: a test matrix covers supported apps and file workflows; all sensitiv
 
 Acceptance: build, tests, security review, asset provenance, manual Windows test report and release artifact all refer to the same commit.
 
+## Current code snapshot — user-selected full-body character
+
+The Windows app embeds the user's selected full-body male AURIX artwork as one transparent PNG at `windows/Aurix.Desktop/Assets/aurix-character.png`. The image is decoded locally from the assembly resource at startup; it is not fetched from a remote URL and does not require a paid avatar runtime.
+
+Implemented:
+- Transparent, topmost, non-activating WPF desktop overlay positioned within the current primary-display work area.
+- The selected dark techwear character with navy/cyan/white accents and full-body stance.
+- Display-aware whole-character sizing that preserves the 2:3 artwork aspect ratio.
+- Whole-body floating, gentle breathing, sway, small speaking/success bounce and state-based aura changes.
+- Integration with the existing listening, thinking and speaking lifecycle.
+- Startup validation constructs the actual WPF companion and loads the embedded PNG.
+
+Honest limitations:
+- The character art is a single flattened pose, not separate animation layers.
+- There is no independent blinking, eye gaze, facial-expression control, articulated limb gesture or phoneme/viseme lip-sync.
+- Dragging, bounded roaming, screen-edge docking, multi-monitor placement and live user-device testing remain outstanding.
+
+The next character-art milestone is a properly layered/rigged asset that preserves this approved design while exposing face, hair, mouth, arms and body parts to the animation system.
+
 ## 11. Definition of done
 
 A feature is complete only when its runtime behaviour exists, permissions and failure states work, tests pass, the feature is documented, and it has been exercised on a real Windows device where hardware or OS integration is involved.

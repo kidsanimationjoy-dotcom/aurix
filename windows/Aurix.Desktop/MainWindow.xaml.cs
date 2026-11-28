@@ -20,7 +20,7 @@ public partial class MainWindow : Window
     private readonly LocalOpenJarvisRuntimeService _localOpenJarvisRuntime = new();
     private CancellationTokenSource? _openJarvisStartupCancellation;
     private SpeechSynthesizer? _speechSynthesizer;
-    private ActiveOrbWindow? _activeOrb;
+    private AnimeCompanionWindow? _animeCompanion;
     private bool _microphoneTestRunning;
     private bool _greetingPending;
     private string _companionToken = string.Empty;
@@ -52,11 +52,11 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                HideActiveOrb();
+                SetCompanionIdle();
             }));
         }
         catch { _speechSynthesizer = null; }
-        _activeOrb = new ActiveOrbWindow();
+        _animeCompanion = new AnimeCompanionWindow();
         Loaded += async (_, _) =>
         {
             UpdateStartupButton();
@@ -102,7 +102,8 @@ public partial class MainWindow : Window
             (nameof(PlanText), PlanText),
             (nameof(TaskOutputText), TaskOutputText),
             (nameof(StartupButton), StartupButton),
-            (nameof(StreamStudioButton), StreamStudioButton)
+            (nameof(StreamStudioButton), StreamStudioButton),
+            (nameof(_animeCompanion), _animeCompanion)
         };
 
         var missing = required
@@ -168,7 +169,7 @@ public partial class MainWindow : Window
 
         ListeningStatusText.Text =
             "MICROPHONE TEST ACTIVE — say a short sentence now. Audio is processed locally and is not saved.";
-        ShowActiveOrb("Listening", "Microphone test — speak now");
+        ShowCompanionCharacter("Listening", "Microphone test — speak now");
 
         try
         {
@@ -186,7 +187,7 @@ public partial class MainWindow : Window
         finally
         {
             _microphoneTestRunning = false;
-            HideActiveOrb();
+            SetCompanionIdle();
             TestMicrophoneButton.IsEnabled = true;
             VoiceDiagnosticsButton.IsEnabled = true;
 
@@ -195,25 +196,31 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowActiveOrb(string state, string hint)
+    public void ShowCompanionPresence()
     {
-        if (!Dispatcher.CheckAccess())
-        {
-            Dispatcher.BeginInvoke(new Action(() => ShowActiveOrb(state, hint)));
-            return;
-        }
-        _activeOrb ??= new ActiveOrbWindow();
-        _activeOrb.SetState(state, hint);
+        _animeCompanion ??= new AnimeCompanionWindow();
+        _animeCompanion.SetState("Idle", "Ready when you are");
     }
 
-    private void HideActiveOrb()
+    private void ShowCompanionCharacter(string state, string hint)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(new Action(HideActiveOrb));
+            Dispatcher.BeginInvoke(new Action(() => ShowCompanionCharacter(state, hint)));
             return;
         }
-        _activeOrb?.HideOrb();
+        _animeCompanion ??= new AnimeCompanionWindow();
+        _animeCompanion.SetState(state, hint);
+    }
+
+    private void SetCompanionIdle()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(SetCompanionIdle));
+            return;
+        }
+        _animeCompanion?.SetState("Idle", "Ready when you are");
     }
 
     private string CurrentCompanionToken()
@@ -553,7 +560,7 @@ public partial class MainWindow : Window
             switch (VoiceOrbStatusPolicy.Classify(message))
             {
                 case VoiceOrbDisposition.Listening:
-                    ShowActiveOrb("Listening",
+                    ShowCompanionCharacter("Listening",
                         message.StartsWith("Clap detected", StringComparison.OrdinalIgnoreCase)
                             ? "Say AURIX now"
                             : message.StartsWith("Checking wake phrase:", StringComparison.OrdinalIgnoreCase)
@@ -563,10 +570,10 @@ public partial class MainWindow : Window
                                 : "Listening to you");
                     break;
                 case VoiceOrbDisposition.Thinking:
-                    ShowActiveOrb("Thinking", "Preparing your request");
+                    ShowCompanionCharacter("Thinking", "Preparing your request");
                     break;
                 case VoiceOrbDisposition.Hide:
-                    HideActiveOrb();
+                    SetCompanionIdle();
                     break;
             }
             var active = _handsFreeVoice?.IsRunning == true;
@@ -595,7 +602,7 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
-            ShowActiveOrb("Speaking", "Yes, boss. What would you like me to do?");
+            ShowCompanionCharacter("Speaking", "Yes, boss. What would you like me to do?");
             if (_speechSynthesizer is null)
             {
                 voice.BeginCommandListeningAfterGreeting();
@@ -620,7 +627,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            ShowActiveOrb("Thinking", "Working on your request");
+            ShowCompanionCharacter("Thinking", "Working on your request");
             CommandInput.Text = command;
             CommandInput.CaretIndex = CommandInput.Text.Length;
             ListeningStatusText.Text = $"AURIX heard your instruction: “{command}”. Working on it…";
@@ -633,7 +640,10 @@ public partial class MainWindow : Window
         var voice = _handsFreeVoice;
         _handsFreeVoice = null;
         voice?.Dispose();
-        HideActiveOrb();
+
+        // Shutdown must never transition back to Idle: the application may
+        // already have closed this overlay, and SetState would try to Show it.
+        _animeCompanion?.HideCharacter();
         UpdateTrayWakeState?.Invoke(false);
     }
 
@@ -785,7 +795,7 @@ public partial class MainWindow : Window
             RunTaskButton.IsEnabled = true;
             EmergencyStopButton.IsEnabled = false;
             if (_speechSynthesizer?.State != SynthesizerState.Speaking)
-                HideActiveOrb();
+                SetCompanionIdle();
         }
     }
 
@@ -1016,13 +1026,13 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         try
         {
             _speechSynthesizer.SpeakAsyncCancelAll();
-            ShowActiveOrb("Speaking", "AURIX is speaking");
+            ShowCompanionCharacter("Speaking", "AURIX is speaking");
             var spoken = answer.Length > 1800 ? answer[..1800] + ". The rest of the answer is shown on screen." : answer;
             _speechSynthesizer.SpeakAsync(spoken);
         }
         catch
         {
-            HideActiveOrb();
+            SetCompanionIdle();
             // Text remains available even if Windows has no usable speech voice.
         }
     }
@@ -1094,9 +1104,9 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         ShutdownHandsFree();
         _taskRuns.CancelCurrent();
         _speechSynthesizer?.SpeakAsyncCancelAll();
-        HideActiveOrb();
-        _activeOrb?.Close();
-        _activeOrb = null;
+        _animeCompanion?.HideCharacter();
+        _animeCompanion?.Close();
+        _animeCompanion = null;
         _speechSynthesizer?.Dispose();
         _speechSynthesizer = null;
     }
