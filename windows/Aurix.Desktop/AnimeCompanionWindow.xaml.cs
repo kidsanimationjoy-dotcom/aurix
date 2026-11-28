@@ -21,6 +21,10 @@ public partial class AnimeCompanionWindow : Window
     private readonly RotateTransform _rightBrowRotation = new();
     private readonly TranslateTransform _leftIrisOffset = new();
     private readonly TranslateTransform _rightIrisOffset = new();
+    private readonly TranslateTransform _leftPupilOffset = new();
+    private readonly TranslateTransform _rightPupilOffset = new();
+    private readonly TranslateTransform _leftGlintOffset = new();
+    private readonly TranslateTransform _rightGlintOffset = new();
     private DateTime _animationStart = DateTime.UtcNow;
     private string _state = "Idle";
 
@@ -38,8 +42,10 @@ public partial class AnimeCompanionWindow : Window
         RightBrow.RenderTransform = _rightBrowRotation;
         LeftIris.RenderTransform = _leftIrisOffset;
         RightIris.RenderTransform = _rightIrisOffset;
-        LeftPupil.RenderTransform = new TranslateTransform();
-        RightPupil.RenderTransform = new TranslateTransform();
+        LeftPupil.RenderTransform = _leftPupilOffset;
+        RightPupil.RenderTransform = _rightPupilOffset;
+        LeftEyeGlint.RenderTransform = _leftGlintOffset;
+        RightEyeGlint.RenderTransform = _rightGlintOffset;
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -117,6 +123,24 @@ public partial class AnimeCompanionWindow : Window
         _rightIrisOffset.X = gazeX;
         _leftIrisOffset.Y = gazeY;
         _rightIrisOffset.Y = gazeY;
+        _leftPupilOffset.X = gazeX;
+        _rightPupilOffset.X = gazeX;
+        _leftPupilOffset.Y = gazeY;
+        _rightPupilOffset.Y = gazeY;
+        _leftGlintOffset.X = gazeX;
+        _rightGlintOffset.X = gazeX;
+        _leftGlintOffset.Y = gazeY;
+        _rightGlintOffset.Y = gazeY;
+
+        // Hide the iris details during the brief closure so blinking reads as
+        // one coordinated eye movement rather than floating pupils.
+        var eyeDetailOpacity = blink < 0.4 ? 0.12 : 1.0;
+        LeftIris.Opacity = eyeDetailOpacity;
+        RightIris.Opacity = eyeDetailOpacity;
+        LeftPupil.Opacity = eyeDetailOpacity;
+        RightPupil.Opacity = eyeDetailOpacity;
+        LeftEyeGlint.Opacity = eyeDetailOpacity;
+        RightEyeGlint.Opacity = eyeDetailOpacity;
         var browTilt = isConcerned ? 10 : isThinking ? -6 : isSuccess ? -5 : 0;
         _leftBrowRotation.Angle = browTilt;
         _rightBrowRotation.Angle = -browTilt;
