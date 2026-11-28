@@ -49,6 +49,30 @@ var fencedJson = string.Join(Environment.NewLine,
 var fencedAnswer = AiDesktopCommandParser.Parse(fencedJson, "What can you help me do?");
 Check("fenced JSON answer accepted", !fencedAnswer.IsPlan && fencedAnswer.Message == "Hello from a local model.");
 
+var speakable = SpeechTextFormatter.ToSpeakableText("**Ready.** [Open settings](https://example.com) and `save` it.");
+Check("spoken answer removes markdown and raw URLs",
+    speakable.Contains("Ready.") && speakable.Contains("Open settings") &&
+    !speakable.Contains("https://") && !speakable.Contains("**"));
+
+var overlayHtml = StudioOverlayService.RenderLowerThird(
+    "<script>alert(1)</script>", "Welcome & enjoy", "Gold");
+Check("overlay title and subtitle are HTML encoded",
+    overlayHtml.Contains("&lt;script&gt;alert(1)&lt;/script&gt;") &&
+    overlayHtml.Contains("Welcome &amp; enjoy") &&
+    !overlayHtml.Contains("<script>alert(1)</script>"));
+Check("overlay renderer uses fixed selected theme palette",
+    overlayHtml.Contains("#F4C66A") && overlayHtml.Contains("#191B24"));
+var oversizedOverlayRejected = false;
+try
+{
+    _ = StudioOverlayService.RenderLowerThird(new string('A', 81), "", "Azure");
+}
+catch (ArgumentException)
+{
+    oversizedOverlayRejected = true;
+}
+Check("overlay renderer rejects an oversized title", oversizedOverlayRejected);
+
 
 Check("AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("AURIX", 0.65));
 Check("Hey AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("Hey AURIX", 0.65));
@@ -97,6 +121,10 @@ Check("Desktop file service limits destinations",
     DesktopFileService.IsSupportedFolder("Desktop") &&
     DesktopFileService.IsSupportedFolder("Documents") &&
     !DesktopFileService.IsSupportedFolder("Downloads"));
+Check("credential-like file names are detected",
+    DesktopFileService.IsCredentialLikeFileName("passwords.txt") &&
+    DesktopFileService.IsCredentialLikeFileName("api-token.txt") &&
+    !DesktopFileService.IsCredentialLikeFileName("meeting-notes.txt"));
 
 var fileCreateProposal = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"My project notes"}]}""",
@@ -104,6 +132,31 @@ var fileCreateProposal = AiDesktopCommandParser.Parse(
 Check("AI-proposed text-file creation accepted only for the exact request",
     fileCreateProposal.Plan?.Steps.Single().Kind == DesktopTaskStepKind.CreateTextFile &&
     fileCreateProposal.Plan.Steps[0].InputText == "My project notes");
+
+var listTextFilesPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"List text files","steps":[{"kind":"list_text_files","folder":"Documents"}]}""",
+    "List text files in Documents");
+Check("explicit Documents text-file listing accepted",
+    listTextFilesPlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ListTextFiles &&
+    listTextFilesPlan.Plan.Steps[0].TargetApp == "Documents");
+
+var readTextFilePlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Read notes","steps":[{"kind":"read_text_file","folder":"Documents","filename":"notes.txt"}]}""",
+    "Read \"notes.txt\" in Documents");
+Check("exact .txt file read from a named safe folder accepted",
+    readTextFilePlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ReadTextFile &&
+    readTextFilePlan.Plan.Steps[0].TargetName == "notes.txt" &&
+    readTextFilePlan.Plan.Steps[0].TargetApp == "Documents");
+
+Reject("text-file read requires exact folder",
+    """{"type":"desktop_plan","summary":"Read notes","steps":[{"kind":"read_text_file","folder":"Documents","filename":"notes.txt"}]}""",
+    "Read \"notes.txt\"");
+Reject("credential-like filename cannot be read",
+    """{"type":"desktop_plan","summary":"Read password","steps":[{"kind":"read_text_file","folder":"Documents","filename":"passwords.txt"}]}""",
+    "Read \"passwords.txt\" in Documents");
+Reject("text-file listing cannot target an arbitrary folder",
+    """{"type":"desktop_plan","summary":"List files","steps":[{"kind":"list_text_files","folder":"Downloads"}]}""",
+    "List text files in Downloads");
 Reject("AI cannot invent the content of a new file",
     """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"Invented notes"}]}""",
     @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
@@ -181,6 +234,51 @@ Check("explicit local Paint button action accepted",
     paintClick.Plan?.Steps.Single().TargetApp == "Paint" &&
     paintClick.Plan.Steps[0].TargetName == "Brush");
 
+var genericWindowClick = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
+    "Click the Open button in Settings - Display");
+Check("exact visible window title enables approved UI automation",
+    genericWindowClick.Plan?.Steps.Single().TargetApp == "window:Settings - Display" &&
+    genericWindowClick.Plan.Steps[0].TargetName == "Open");
+
+var genericWindowType = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Enter a search","steps":[{"kind":"type_text","app":"window:Settings - Display","control":"Search","text":"Hello"}]}""",
+    "Type Hello into Search in Settings - Display");
+Check("exact user text can target a named non-sensitive field in another window",
+    genericWindowType.Plan?.Steps.Single().Kind == DesktopTaskStepKind.TypeText &&
+    genericWindowType.Plan.Steps[0].TargetApp == "window:Settings - Display" &&
+    genericWindowType.Plan.Steps[0].InputText == "Hello");
+
+var activateDisplayTab = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab in Settings - Display");
+Check("exact named tab can be activated in a visible window",
+    activateDisplayTab.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ActivateControl &&
+    activateDisplayTab.Plan.Steps[0].TargetName == "Advanced display");
+
+var saveShortcut = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Save the document","steps":[{"kind":"press_shortcut","app":"Notepad","shortcut":"CTRL+S"}]}""",
+    "Press Ctrl+S in Notepad");
+Check("explicit approved keyboard shortcut accepted",
+    saveShortcut.Plan?.Steps.Single().Kind == DesktopTaskStepKind.PressShortcut &&
+    saveShortcut.Plan.Steps[0].TargetName == "CTRL+S");
+
+Reject("keyboard shortcut cannot target an unnamed window",
+    """{"type":"desktop_plan","summary":"Save the document","steps":[{"kind":"press_shortcut","app":"window:Notes - Editor","shortcut":"CTRL+S"}]}""",
+    "Press Ctrl+S");
+Reject("unapproved system shortcut rejected",
+    """{"type":"desktop_plan","summary":"Open security screen","steps":[{"kind":"press_shortcut","app":"Notepad","shortcut":"CTRL+ALT+DELETE"}]}""",
+    "Press Ctrl+Alt+Delete in Notepad");
+
+Reject("control activation requires exact visible window title",
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab");
+Reject("sensitive or external-impact control activation rejected",
+    """{"type":"desktop_plan","summary":"Send a message","steps":[{"kind":"activate_control","app":"window:Discord - Chat","control":"Send"}]}""",
+    "Click the Send button in Discord - Chat");
+
+
+
 var multilinePrompt = "Type \"Hello\nWorld\" into \"Text Editor\" in Notepad";
 var typeJson =
     """{"type":"desktop_plan","summary":"Enter supplied text","steps":[{"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello\nWorld"}]}""";
@@ -198,6 +296,12 @@ Reject("external publish button rejected",
 Reject("payment action button rejected",
     """{"type":"desktop_plan","summary":"Pay","steps":[{"kind":"click_button","app":"Notepad","button":"Pay now"}]}""",
     "Click the Pay now button in Notepad");
+Reject("external action button rejected in generic window",
+    """{"type":"desktop_plan","summary":"Send","steps":[{"kind":"click_button","app":"window:Discord - Chat","button":"Send"}]}""",
+    "Click the Send button in Discord - Chat");
+Reject("generic window title must be explicitly named",
+    """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
+    "Click the Open button in Settings");
 Reject("browser button action rejected",
     """{"type":"desktop_plan","summary":"Open a website","steps":[{"kind":"click_button","app":"Microsoft Edge","button":"Open"}]}""",
     "Click Open in Microsoft Edge");
@@ -268,22 +372,13 @@ Reject("negated text-entry request with conversational wording rejected",
     "I don't want you to type Hello into Text Editor in Notepad");
 
 
-Check("software microphone signal boost is enabled", ClapDetectionPolicy.SoftwareSignalBoost == 2.0);
-Check("near clap qualifies", ClapDetectionPolicy.IsClap(0.78, 0.11));
-Check("quiet distant clap qualifies at high sensitivity", ClapDetectionPolicy.IsClap(0.04, 0.003));
-Check("low-level room noise remains below the trigger threshold", !ClapDetectionPolicy.IsClap(0.025, 0.001));
-Check("steady speech energy does not qualify as a clap", !ClapDetectionPolicy.IsClap(0.29, 0.12));
-Check("steady loud noise does not qualify as a clap", !ClapDetectionPolicy.IsClap(0.40, 0.20));
-Check("invalid audio measurement is rejected", !ClapDetectionPolicy.IsClap(double.NaN, 0.1));
 
 Check("orb opens after wake phrase", 
     VoiceOrbStatusPolicy.Classify("AURIX heard you. Listening for your instruction…") == VoiceOrbDisposition.Listening);
-Check("orb stays visible for the Yes boss greeting",
-    VoiceOrbStatusPolicy.Classify("Yes, boss. What would you like me to do?") == VoiceOrbDisposition.Listening);
+Check("orb stays visible for the natural wake greeting",
+    VoiceOrbStatusPolicy.Classify("AURIX is here. What are we working on?") == VoiceOrbDisposition.Listening);
 Check("orb shows partial speech while listening",
     VoiceOrbStatusPolicy.Classify("Hearing: open Notepad") == VoiceOrbDisposition.Listening);
-Check("orb appears after the clap wake gate opens",
-    VoiceOrbStatusPolicy.Classify("Clap detected. Say “AURIX” within five seconds.") == VoiceOrbDisposition.Listening);
 Check("orb appears while Windows is checking a partial wake phrase",
     VoiceOrbStatusPolicy.Classify("Checking wake phrase: hey") == VoiceOrbDisposition.Listening);
 Check("orb switches to thinking after recognised speech",

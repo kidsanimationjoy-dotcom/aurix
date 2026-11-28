@@ -20,12 +20,11 @@ public static class VoiceOrbStatusPolicy
         if (string.IsNullOrWhiteSpace(message))
             return VoiceOrbDisposition.None;
 
-        if (message.Contains("Clap detected", StringComparison.OrdinalIgnoreCase) ||
-            message.StartsWith("Checking wake phrase:", StringComparison.OrdinalIgnoreCase) ||
+        if (message.StartsWith("Checking wake phrase:", StringComparison.OrdinalIgnoreCase) ||
             message.StartsWith("Hearing:", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("AURIX heard you", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("Yes, boss", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("What would you like me to do, boss", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("AURIX is here", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("AURIX is ready for your instruction", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("listening for your instruction", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("listening for one instruction", StringComparison.OrdinalIgnoreCase))
             return VoiceOrbDisposition.Listening;

@@ -1,88 +1,85 @@
 <Window x:Class="Aurix.Desktop.AnimeCompanionWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="320" Height="506" WindowStyle="None" AllowsTransparency="True"
-        Background="Transparent" ShowInTaskbar="False" ShowActivated="False"
-        Topmost="True" ResizeMode="NoResize">
-  <Grid ClipToBounds="False" Background="{x:Null}">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-
-    <Ellipse x:Name="Aura" Grid.Row="0" Width="260" Height="450" Opacity="0.19"
-             HorizontalAlignment="Center" VerticalAlignment="Center"
-             IsHitTestVisible="False">
-      <Ellipse.Fill>
-        <RadialGradientBrush>
-          <GradientStop Color="#8873DFFF" Offset="0"/>
-          <GradientStop Color="#3373DFFF" Offset="0.58"/>
-          <GradientStop Color="#0073DFFF" Offset="1"/>
-        </RadialGradientBrush>
-      </Ellipse.Fill>
-      <Ellipse.Effect><BlurEffect Radius="34"/></Ellipse.Effect>
-    </Ellipse>
-
-    <Image x:Name="CharacterImage" Grid.Row="0" Width="288" Height="432"
-           HorizontalAlignment="Center" VerticalAlignment="Top"
-           Stretch="Uniform" RenderTransformOrigin="0.5,0.88"
-           SnapsToDevicePixels="True" IsHitTestVisible="False"/>
-
-    <Border Grid.Row="1" Margin="9,0,9,8" Padding="9,7"
-            Background="#E60A1728" BorderBrush="#5573BDEB"
-            BorderThickness="1" CornerRadius="12"
-            IsHitTestVisible="True">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-
-        <StackPanel Grid.Column="0" VerticalAlignment="Center"
-                    IsHitTestVisible="False">
-          <TextBlock Text="AURIX" Foreground="#F4FAFF" FontSize="14"
-                     FontWeight="Bold"/>
-          <TextBlock x:Name="HintText" Text="Ready when you are"
-                     Foreground="#C7DEFF" FontSize="10"
-                     TextTrimming="CharacterEllipsis" Margin="0,1,4,0"/>
+        WindowState="Normal" WindowStyle="None" ResizeMode="NoResize"
+        Background="#02070D" ShowInTaskbar="False" ShowActivated="False"
+        Topmost="True" AllowsTransparency="False" KeyDown="Window_KeyDown">
+  <Grid x:Name="HudRoot" Background="#02070D" ClipToBounds="True">
+    <Image x:Name="HudBackground" Stretch="Fill" Opacity="0.93" IsHitTestVisible="False"/>
+    <Rectangle Fill="#66030A14" IsHitTestVisible="False"/>
+    <Grid x:Name="HudMotionLayer" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Height="560">
+      <Ellipse x:Name="RingOuter" Width="520" Height="520" Stroke="#6689DFFF" StrokeThickness="2"
+               HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RingMiddle" Width="420" Height="420" Stroke="#99A9EFFF" StrokeThickness="3"
+               StrokeDashArray="2 5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RingInner" Width="330" Height="330" Stroke="#8874DFFF" StrokeThickness="2"
+               StrokeDashArray="12 5 2 5" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+      <Ellipse x:Name="RingCore" Width="245" Height="245" Stroke="#CC8BEAFF" StrokeThickness="5"
+               HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+    </Grid>
+    <Grid x:Name="HudLayout">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Border Grid.Row="0" Background="#B8051728" BorderBrush="#5576C7F5" BorderThickness="0,0,0,1" Padding="24,14">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="AURIX  /  INTELLIGENCE SYSTEM" Foreground="#D9F5FF" FontSize="18" FontWeight="Bold"/>
+            <TextBlock x:Name="HintText" Text="SYSTEM ONLINE · WAITING FOR COMMAND" Foreground="#7DC8F4" FontSize="10" Margin="0,5,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="VOICE: FEMALE" Foreground="#9BE7FF" FontSize="11" VerticalAlignment="Center" Margin="0,0,18,0"/>
+            <Button x:Name="OpenControlCenterButton" Content="OPEN CONTROL CENTER" Click="OpenControlCenterButton_Click"
+                    Background="#B51B4261" Foreground="White" BorderBrush="#6D9CD5" Padding="14,8" Margin="0,0,8,0"/>
+            <Button x:Name="HideCharacterButton" Content="CLOSE HUD" Click="HideCharacterButton_Click"
+                    Background="#B5472733" Foreground="White" BorderBrush="#A96A7A" Padding="14,8"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="1*"/></Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="26">
+          <TextBlock Text="SYSTEM STATUS" Foreground="#A5DFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,12"/>
+          <TextBlock Text="NEURAL CORE" Foreground="#73B9E8" FontSize="10"/>
+          <ProgressBar Height="5" Value="88" Maximum="100" Margin="0,6,0,18"/>
+          <TextBlock Text="CONTEXT ENGINE" Foreground="#73B9E8" FontSize="10"/>
+          <ProgressBar Height="5" Value="72" Maximum="100" Margin="0,6,0,18"/>
+          <TextBlock Text="LOCAL CONTROL" Foreground="#73B9E8" FontSize="10"/>
+          <ProgressBar Height="5" Value="94" Maximum="100" Margin="0,6,0,18"/>
+          <TextBlock Text="SECURE SESSION" Foreground="#8CF0D1" FontSize="10" Margin="0,8,0,0"/>
         </StackPanel>
-
-        <Button x:Name="DragHandleButton" Grid.Column="1" Content="MOVE"
-                ToolTip="Drag AURIX with your mouse, or use the arrow keys when this control is focused"
-                PreviewMouseLeftButtonDown="DragHandleButton_PreviewMouseLeftButtonDown"
-                PreviewKeyDown="DragHandleButton_PreviewKeyDown"
-                Background="#C51B3858" Foreground="#EAF4FF"
-                BorderBrush="#5573BDEB" BorderThickness="1"
-                Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="SizeAll"/>
-
-        <Button x:Name="OpenControlCenterButton" Grid.Column="2" Content="OPEN"
-                ToolTip="Open the AURIX control centre"
-                Click="OpenControlCenterButton_Click"
-                Background="#C51B3858" Foreground="#EAF4FF"
-                BorderBrush="#5573BDEB" BorderThickness="1"
-                Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="Hand"/>
-
-        <Button x:Name="HideCharacterButton" Grid.Column="3" Content="HIDE"
-                ToolTip="Hide the desktop character"
-                Click="HideCharacterButton_Click"
-                Background="#C5482932" Foreground="#FFE8EC"
-                BorderBrush="#887B4653" BorderThickness="1"
-                Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="Hand"/>
-
-        <Button x:Name="RoamCharacterButton" Grid.Column="4" Content="PAUSE"
-                ToolTip="Pause automatic desktop roaming"
-                Click="RoamCharacterButton_Click"
-                Background="#C51B3858" Foreground="#EAF4FF"
-                BorderBrush="#5573BDEB" BorderThickness="1"
-                Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="Hand"/>
+        <Grid Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="560" Height="560">
+          <Ellipse Fill="#183D9CE8" Stroke="#A9E9FF" StrokeThickness="2" Margin="125"/>
+          <Ellipse Stroke="#7CCBFF" StrokeThickness="2" StrokeDashArray="2 4" Margin="85"/>
+          <Ellipse Stroke="#B8E8FF" StrokeThickness="1" StrokeDashArray="8 4" Margin="55"/>
+          <TextBlock Text="A" FontSize="170" FontWeight="Thin" Foreground="#E5FAFF"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <TextBlock Text="AURIX CORE" Foreground="#9DE9FF" FontSize="15" FontWeight="Bold"
+                     HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,74"/>
+        </Grid>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="26">
+          <TextBlock Text="LIVE TELEMETRY" Foreground="#A5DFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,12"/>
+          <TextBlock Text="PROCESS MONITOR" Foreground="#73B9E8" FontSize="10"/>
+          <TextBlock Text="READY" Foreground="#E4F8FF" FontSize="17" Margin="0,4,0,14"/>
+          <TextBlock Text="VOICE CHANNEL" Foreground="#73B9E8" FontSize="10"/>
+          <TextBlock Text="FEMALE · ACTIVE" Foreground="#E4F8FF" FontSize="17" Margin="0,4,0,14"/>
+          <TextBlock Text="COMMAND LINK" Foreground="#73B9E8" FontSize="10"/>
+          <TextBlock Text="ENCRYPTED LOCAL" Foreground="#E4F8FF" FontSize="17" Margin="0,4,0,14"/>
+        </StackPanel>
       </Grid>
-    </Border>
+      <Border Grid.Row="2" Background="#B8051728" BorderBrush="#5576C7F5" BorderThickness="0,1,0,0" Padding="24,13">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="AURIX IS LISTENING" Foreground="#C7F3FF" FontSize="13" FontWeight="Bold"/>
+            <TextBlock Text="Say your command naturally. Press ESC to close this full-screen HUD." Foreground="#76BFEA" FontSize="10" Margin="0,4,0,0"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" Text="STARK INDUSTRIES · INSPIRED INTERFACE" Foreground="#78B9DD" FontSize="10" VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
+    </Grid>
+    <!-- Legacy named control retained for startup compatibility; the animated HUD replaces the character. -->
+    <Canvas x:Name="CharacterRig" Visibility="Collapsed" Width="1" Height="1"/>
+    <Button x:Name="DragHandleButton" Visibility="Collapsed" Content="MOVE"/>
+    <Button x:Name="RoamCharacterButton" Visibility="Collapsed" Content="PAUSE"/>
   </Grid>
 </Window>

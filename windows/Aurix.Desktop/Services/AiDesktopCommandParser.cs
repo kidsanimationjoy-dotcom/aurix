@@ -15,6 +15,9 @@ public static class AiDesktopCommandParser
     private static readonly Regex ExternalImpactButton = new(
         @"\b(send|submit|publish|post|share|pay|purchase|buy|transfer|checkout|order|subscribe|confirm)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex DestructiveButton = new(
+        @"\b(delete|remove|erase|format|wipe|uninstall|factory reset|reset device|disable protection)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static AiDesktopInterpretation Parse(string response, string userPrompt)
     {
@@ -100,6 +103,8 @@ public static class AiDesktopCommandParser
             "Windows Terminal" => new[] { "Windows Terminal", "Terminal" },
             "Discord" => new[] { "Discord" },
             "Spotify" => new[] { "Spotify" },
+            _ when displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) =>
+                new[] { displayName["window:".Length..].Trim() },
             _ => Array.Empty<string>()
         };
 
@@ -197,11 +202,12 @@ public static class AiDesktopCommandParser
 
     private static bool ExplicitlyRequestedButton(string button, string displayName, string userPrompt)
     {
-        if (displayName is not ("Notepad" or "Paint" or "Calculator"))
+        var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
             return false;
 
-        // Require an action verb followed by the exact button label and app.
-        // Browser, messaging, terminal and file-management actions remain blocked.
+        // Generic windows are allowed only by exact visible title. The user must
+        // name the target window and exact control in the same instruction.
         if (Regex.IsMatch(userPrompt,
             @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,40}\b(?:click|press|select|activate)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
@@ -214,7 +220,7 @@ public static class AiDesktopCommandParser
             var pattern = @"\b(?:click|press|select|activate)\b[\s\S]{0,48}(?<![\p{L}\p{N}_])" +
                 escapedButton +
                 @"(?:[""']?\s*button)?\s+(?:in|on|within|inside)\s+(?:the\s+)?" +
-                escapedAlias + @"\b";
+                escapedAlias + @"(?=$|[\s""'.,!?;:])";
             if (Regex.IsMatch(userPrompt, pattern,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                 return true;
@@ -224,6 +230,54 @@ public static class AiDesktopCommandParser
     }
 
 
+    private static bool ExplicitlyRequestedShortcut(string shortcut, string displayName, string userPrompt)
+    {
+        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ExplicitlyNamedWindowTarget(displayName, userPrompt))
+                return false;
+        }
+        else if (!GetApplicationAliases(displayName).Any(alias =>
+                     userPrompt.Contains(alias, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        var normalizedPrompt = Regex.Replace(userPrompt, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
+        var normalizedShortcut = Regex.Replace(shortcut, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
+        return normalizedPrompt.Contains(normalizedShortcut, StringComparison.Ordinal) &&
+            Regex.IsMatch(userPrompt, @"\b(?:press|use|send|trigger)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+    private static bool ExplicitlyRequestedControl(string control, string displayName, string userPrompt)
+    {
+        var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
+            return false;
+        if (isExactWindow && !ExplicitlyNamedWindowTarget(displayName, userPrompt))
+            return false;
+        if (Regex.IsMatch(userPrompt,
+            @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,40}\b(?:activate|open|click|press|select|choose)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return false;
+
+        var escapedControl = Regex.Escape(control.Trim());
+        foreach (var alias in GetApplicationAliases(displayName))
+        {
+            var escapedAlias = Regex.Escape(alias);
+            var pattern = @"\b(?:activate|open|click|press|select|choose)\b[\s\S]{0,60}(?<![\p{L}\p{N}_])" +
+                escapedControl +
+                @"(?![\p{L}\p{N}_])(?:[\""']?\s*(?:tab|menu item|link|checkbox|radio button|item|control))?\s+(?:in|on|within|inside)\s+(?:the\s+)?" +
+                escapedAlias + @"(?=$|[\s\""'.,!?;:])";
+            if (Regex.IsMatch(userPrompt, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                return true;
+        }
+        return false;
+    }
     private static bool ContainsExactTargetLabel(string label, string userPrompt, string allowedContinuation)
     {
         var escapedLabel = Regex.Escape(label.Trim());
@@ -243,10 +297,9 @@ public static class AiDesktopCommandParser
         return Regex.IsMatch(userPrompt, pattern, RegexOptions.CultureInvariant);
     }
 
-    private static bool ExplicitlyRequestedTextEntry(string control, string text, string userPrompt)
+    private static bool ExplicitlyRequestedTextEntry(string control, string text, string displayName, string userPrompt)
     {
-        if (!userPrompt.Contains("Notepad", StringComparison.OrdinalIgnoreCase) ||
-            !ContainsExactTextValue(text, userPrompt))
+        if (!ContainsExactTextValue(text, userPrompt))
             return false;
 
         if (Regex.IsMatch(userPrompt,
@@ -281,11 +334,49 @@ public static class AiDesktopCommandParser
             return false;
 
         var afterControl = afterValue[(controlMatch.Index + controlMatch.Length)..];
-        return Regex.IsMatch(afterControl,
-            @"^\s*[""']?\s*in\b[\s\S]{0,30}\bNotepad\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return ExplicitlyNamedWindowTarget(displayName, userPrompt) &&
+                Regex.IsMatch(afterControl, @"^\s*[""']?\s*in\b[\s\S]{0,80}$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        return displayName.Equals("Notepad", StringComparison.OrdinalIgnoreCase) &&
+            Regex.IsMatch(afterControl,
+                @"^\s*[""']?\s*in\b[\s\S]{0,30}\bNotepad\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
+    private static bool ExplicitlyRequestedFileList(string folder, string userPrompt)
+    {
+        if (!DesktopFileService.IsSupportedFolder(folder)) return false;
+        var pattern = @"\b(?:list|show|find|display)\b[^.!?;\r\n]{0,48}\b(?:text files|\.txt files)\b[^.!?;\r\n]{0,32}\b(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        return Regex.Matches(userPrompt, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            .Cast<Match>().Any(match =>
+                !HasNegationBeforeAction(userPrompt, match.Index) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool ExplicitlyRequestedFileRead(string folder, string fileName, string userPrompt)
+    {
+        if (!DesktopFileService.IsSupportedFolder(folder) || !DesktopFileService.IsAllowedFileName(fileName))
+            return false;
+        var quotedPattern = @"\b(?:read|open|show|display)\b[^.!?;\r\n]{0,40}[\""'](?<filename>[^\""']+\.txt)[\""']\s+(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        foreach (Match match in Regex.Matches(userPrompt, quotedPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            if (HasNegationBeforeAction(userPrompt, match.Index)) continue;
+            if (match.Groups["filename"].Value.Equals(fileName, StringComparison.OrdinalIgnoreCase) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        var unquotedPattern = @"\b(?:read|open|show|display)\s+(?<filename>[A-Za-z0-9][A-Za-z0-9 _().-]{0,79}\.txt)\s+(?:in|from)\s+(?<folder>Desktop|Documents)\b";
+        foreach (Match match in Regex.Matches(userPrompt, unquotedPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            if (HasNegationBeforeAction(userPrompt, match.Index)) continue;
+            if (match.Groups["filename"].Value.Trim().Equals(fileName, StringComparison.OrdinalIgnoreCase) &&
+                match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
     private static bool ExplicitlyRequestedTextFile(string folder, string fileName, string content, string userPrompt)
     {
         var pattern = @"\bcreate\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""";
@@ -325,6 +416,8 @@ public static class AiDesktopCommandParser
             {
                 RequireOnlyProperties(item, "kind", "app");
                 var app = ResolveApp(RequiredString(item, "app", 1, 80));
+                if (string.IsNullOrWhiteSpace(app.Executable))
+                    throw new InvalidOperationException("AURIX cannot launch a window title. Ask it to inspect or interact with an already visible window instead.");
                 if (!ExplicitlyRequestedAppLaunch(app.DisplayName, userPrompt))
                     throw new InvalidOperationException("AURIX refuses to launch an app unless the user explicitly asked to open that app in the latest instruction.");
                 return new DesktopTaskStep(
@@ -367,6 +460,51 @@ public static class AiDesktopCommandParser
                     TargetApp: app.DisplayName,
                     TargetName: button);
             }
+            case "activate_control":
+            {
+                RequireOnlyProperties(item, "kind", "app", "control");
+                var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "activate controls");
+                var control = RequiredString(item, "control", 1, 120).Trim();
+                if (control.Length == 0)
+                    throw new InvalidOperationException("Name the exact control to activate.");
+                if (DestructiveButton.IsMatch(control) || ExternalImpactButton.IsMatch(control) ||
+                    Regex.IsMatch(control, @"\b(password|passcode|pin|security code|otp|token|secret|recovery code)\b",
+                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    throw new InvalidOperationException("AURIX refuses controls that may be destructive, external-impact or sensitive.");
+                if (!ExplicitlyRequestedControl(control, app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact control and target window to be named in an explicit activation request.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ActivateControl,
+                    "Activate " + control + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    TargetName: control);
+            }
+            case "list_text_files":
+            {
+                RequireOnlyProperties(item, "kind", "folder");
+                var folder = RequiredString(item, "folder", 1, 20);
+                if (!DesktopFileService.IsSupportedFolder(folder) || !ExplicitlyRequestedFileList(folder, userPrompt))
+                    throw new InvalidOperationException("AURIX can list text files only when the user explicitly names Desktop or Documents.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ListTextFiles,
+                    "List .txt files in " + folder,
+                    TargetApp: folder);
+            }
+            case "read_text_file":
+            {
+                RequireOnlyProperties(item, "kind", "folder", "filename");
+                var folder = RequiredString(item, "folder", 1, 20);
+                var fileName = RequiredString(item, "filename", 1, 84);
+                if (DesktopFileService.IsCredentialLikeFileName(fileName))
+                    throw new InvalidOperationException("AURIX refuses to read text files whose names suggest credentials or secrets.");
+                if (!ExplicitlyRequestedFileRead(folder, fileName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact .txt filename and Desktop/Documents folder in an explicit read request.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.ReadTextFile,
+                    "Read " + fileName + " in " + folder,
+                    TargetApp: folder,
+                    TargetName: fileName);
+            }
             case "create_text_file":
             {
                 RequireOnlyProperties(item, "kind", "folder", "filename", "content");
@@ -381,15 +519,32 @@ public static class AiDesktopCommandParser
                     "Create " + fileName + " in " + folder,
                     TargetApp: folder, TargetName: fileName, InputText: content);
             }
+            case "press_shortcut":
+            {
+                RequireOnlyProperties(item, "kind", "app", "shortcut");
+                var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "send keyboard shortcuts");
+                var shortcut = RequiredString(item, "shortcut", 1, 32).Trim().ToUpperInvariant();
+                if (!DesktopInteractionService.IsApprovedShortcut(shortcut))
+                    throw new InvalidOperationException("AURIX allows only its documented, low-risk keyboard shortcut list.");
+                if (!ExplicitlyRequestedShortcut(shortcut, app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact keyboard shortcut and target window in an explicit instruction.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.PressShortcut,
+                    "Press " + shortcut + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    TargetName: shortcut);
+            }
             case "type_text":
             {
                 RequireOnlyProperties(item, "kind", "app", "control", "text");
                 var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "enter text");
+                if (!ExplicitlyNamedWindowTarget(app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact visible window title to appear in the latest instruction.");
                 var control = RequiredString(item, "control", 1, 100).Trim();
                 var text = RequiredString(item, "text", 1, 1_000);
                 if (control.Length == 0)
                     throw new InvalidOperationException("The proposed editable field name cannot be blank.");
-                if (!ExplicitlyRequestedTextEntry(control, text, userPrompt))
+                if (!ExplicitlyRequestedTextEntry(control, text, app.DisplayName, userPrompt))
                     throw new InvalidOperationException("AURIX refuses to enter model-invented text or target an unnamed field. The exact text and field must appear in the latest user instruction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.TypeText,
@@ -404,19 +559,39 @@ public static class AiDesktopCommandParser
     }
 
 
+    private static bool ExplicitlyNamedWindowTarget(string displayName, string userPrompt)
+    {
+        if (!displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var title = displayName["window:".Length..].Trim();
+        return title.Length > 0 &&
+            userPrompt.Contains(title, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static (string DisplayName, string Executable, string[] ProcessNames) ResolveUiApp(string name, string action)
     {
         var app = ResolveApp(name);
-        // AI-proposed UI actions are limited to local apps with reviewable controls.
-        // Text entry remains separately restricted to Notepad by policy.
+        if (app.DisplayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+            return app;
+
+        // Known applications retain their existing narrow action policy.
         if (app.DisplayName is not ("Notepad" or "Paint" or "Calculator"))
-            throw new InvalidOperationException("AI-proposed UI actions are currently limited to Notepad, Paint and Calculator. " +
-                "AURIX will not " + action + " in browsers, messaging apps, terminals or file-management surfaces.");
+            throw new InvalidOperationException("For other applications, AURIX requires the exact visible window title using window:<title>. " +
+                "It will only use named, accessible UI controls and will ask before changing anything.");
         return app;
     }
 
     private static (string DisplayName, string Executable, string[] ProcessNames) ResolveApp(string name)
     {
+        if (name.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+        {
+            var title = name["window:".Length..].Trim();
+            if (title.Length is < 1 or > 72 || title.Any(char.IsControl))
+                throw new InvalidOperationException("AURIX requires a valid exact window title after window:.");
+            return ("window:" + title, string.Empty, Array.Empty<string>());
+        }
+
         if (DesktopTaskPlanner.TryGetApplication(name, out var app))
             return app;
         throw new InvalidOperationException("Codex proposed an app that AURIX does not support: " + name + ".");

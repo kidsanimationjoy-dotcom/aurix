@@ -78,6 +78,30 @@ public static class DesktopTaskRunner
                         hasFailure |= !click.Success;
                         break;
 
+                    case DesktopTaskStepKind.ActivateControl:
+                        progress?.Invoke("Locating the requested application control…");
+                        var activation = DesktopInteractionService.ActivateControl(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(activation.Message);
+                        stepSucceeded = activation.Success;
+                        hasFailure |= !activation.Success;
+                        break;
+
+                    case DesktopTaskStepKind.PressShortcut:
+                        progress?.Invoke("Verifying the target window before sending a keyboard shortcut…");
+                        var shortcut = DesktopInteractionService.PressShortcut(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(shortcut.Message);
+                        stepSucceeded = shortcut.Success;
+                        hasFailure |= !shortcut.Success;
+                        break;
+
                     case DesktopTaskStepKind.TypeText:
                         progress?.Invoke("Locating the requested text field…");
                         var type = DesktopInteractionService.TypeText(
@@ -89,6 +113,27 @@ public static class DesktopTaskRunner
                         output.Add(type.Message);
                         stepSucceeded = type.Success;
                         hasFailure |= !type.Success;
+                        break;
+
+                    case DesktopTaskStepKind.ListTextFiles:
+                        progress?.Invoke($"Listing .txt files in {step.TargetApp}…");
+                        var listing = DesktopFileService.ListTextFiles(
+                            step.TargetApp ?? string.Empty, cancellationToken);
+                        output.Add(listing.Message);
+                        stepSucceeded = listing.Success;
+                        hasFailure |= !listing.Success;
+                        break;
+
+                    case DesktopTaskStepKind.ReadTextFile:
+                        progress?.Invoke($"Preparing to read {step.TargetName}…");
+                        var read = DesktopFileService.ReadTextFile(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(read.Message);
+                        stepSucceeded = read.Success;
+                        hasFailure |= !read.Success;
                         break;
 
                     case DesktopTaskStepKind.CreateTextFile:

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
 
@@ -14,6 +15,29 @@ public sealed record DesktopUiControlInfo(
 
 public static class DesktopInteractionService
 {
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    private static readonly IReadOnlyDictionary<string, string> ApprovedShortcuts =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["CTRL+S"] = "^s",
+            ["CTRL+SHIFT+S"] = "^+s",
+            ["CTRL+F"] = "^f",
+            ["CTRL+A"] = "^a",
+            ["CTRL+C"] = "^c",
+            ["CTRL+V"] = "^v",
+            ["CTRL+X"] = "^x",
+            ["CTRL+Z"] = "^z",
+            ["CTRL+Y"] = "^y",
+            ["CTRL+P"] = "^p",
+            ["CTRL+T"] = "^t",
+            ["CTRL+W"] = "^w",
+            ["CTRL+R"] = "^r",
+            ["CTRL+L"] = "^l",
+            ["F5"] = "{F5}",
+            ["ESC"] = "{ESC}"
+        };
     private sealed record TargetWindow(AutomationElement Element, string Title, string ProcessName, int ProcessId);
 
     private static readonly Dictionary<string, string[]> ProcessNames =
@@ -252,6 +276,168 @@ public static class DesktopInteractionService
         }
     }
 
+    public static bool IsApprovedShortcut(string? shortcut)
+        => !string.IsNullOrWhiteSpace(shortcut) && ApprovedShortcuts.ContainsKey(NormalizeShortcut(shortcut));
+
+    public static DesktopUiActionResult PressShortcut(
+        string appName, string shortcut, Func<string, bool>? requestApproval, CancellationToken cancellationToken)
+    {
+        var normalized = NormalizeShortcut(shortcut);
+        if (!ApprovedShortcuts.TryGetValue(normalized, out var sendKeysSequence))
+            return new(false, "That keyboard shortcut is not in AURIX's approved shortcut list.");
+
+        var targetResult = FindTargetWindow(appName);
+        if (!targetResult.Success || targetResult.Window is null)
+            return new(false, targetResult.Message);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var prompt = $"Approve sending the keyboard shortcut {normalized}?\n\nApplication: {targetResult.Window.ProcessName}\nWindow: {targetResult.Window.Title}\nShortcut: {normalized}\n\nAURIX will send it only if that exact window is in the foreground. This shortcut list excludes system security keys and arbitrary key sequences.";
+            if (requestApproval is null || !requestApproval(prompt))
+                return new(false, "Keyboard shortcut was declined. No keys were sent.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var refreshedTarget = FindTargetWindow(appName);
+            if (!refreshedTarget.Success || refreshedTarget.Window is null ||
+                refreshedTarget.Window.ProcessId != targetResult.Window.ProcessId ||
+                !string.Equals(refreshedTarget.Window.Title, targetResult.Window.Title, StringComparison.Ordinal))
+                return new(false, "The approved application window changed. No keys were sent.");
+
+            refreshedTarget.Window.Element.SetFocus();
+            var expectedHandle = new IntPtr(refreshedTarget.Window.Element.Current.NativeWindowHandle);
+            if (expectedHandle == IntPtr.Zero || GetForegroundWindow() != expectedHandle)
+                return new(false, "Windows did not give the requested application focus. No keys were sent; activate that window and try again.");
+
+            System.Windows.Forms.SendKeys.SendWait(sendKeysSequence);
+            return new(true, $"Windows received {normalized} in {refreshedTarget.Window.Title}. AURIX has not assumed any save, send or other follow-up succeeded.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (ElementNotAvailableException)
+        {
+            return new(false, "The application window changed before AURIX could send the shortcut.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new(false, "AURIX could not safely send the shortcut: " + ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new(false, "AURIX could not send the keyboard shortcut: " + ex.Message);
+        }
+    }
+
+    private static string NormalizeShortcut(string shortcut)
+        => Regex.Replace(shortcut ?? string.Empty, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
+    public static DesktopUiActionResult ActivateControl(
+        string appName, string controlName, Func<string, bool>? requestApproval, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(controlName) || controlName.Length > 120)
+            return new(false, "Name one exact control to activate.");
+        if (SensitiveField.IsMatch(controlName))
+            return new(false, "AURIX will not activate a control whose name suggests a password, PIN, payment code, token or secret.");
+
+        var targetResult = FindTargetWindow(appName);
+        if (!targetResult.Success || targetResult.Window is null)
+            return new(false, targetResult.Message);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var matches = FindNamedActivatableControls(targetResult.Window.Element, controlName, cancellationToken);
+            if (matches.Count == 0)
+                return new(false, $"No supported visible control named “{controlName}” was found in {targetResult.Window.Title}.");
+            if (matches.Count > 1)
+                return new(false, $"More than one activatable control named “{controlName}” exists in {targetResult.Window.Title}. AURIX will not guess which one to use.");
+
+            var control = matches[0];
+            var controlType = control.Current.ControlType;
+            var controlTypeName = controlType.ProgrammaticName.Replace("ControlType.", string.Empty);
+            if (DestructiveButton.IsMatch(control.Current.Name) || ExternalImpactButton.IsMatch(control.Current.Name))
+                return new(false, $"AURIX blocked “{control.Current.Name}” because it may be destructive or affect another person or service.");
+
+            var prompt = $"Approve this AURIX control action?\n\nApplication: {targetResult.Window.ProcessName}\nWindow: {targetResult.Window.Title}\nControl: {control.Current.Name} ({controlTypeName})\n\nAURIX will use the control's exposed Windows accessibility action. It will not send, publish, purchase, delete or submit anything.";
+            if (requestApproval is null || !requestApproval(prompt))
+                return new(false, $"Activation of “{controlName}” was cancelled.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var refreshedTarget = FindTargetWindow(appName);
+            if (!refreshedTarget.Success || refreshedTarget.Window is null ||
+                refreshedTarget.Window.ProcessId != targetResult.Window.ProcessId ||
+                !string.Equals(refreshedTarget.Window.Title, targetResult.Window.Title, StringComparison.Ordinal))
+                return new(false, "The approved target window changed before AURIX could activate the control. No action was taken.");
+
+            var refreshedMatches = FindNamedActivatableControls(refreshedTarget.Window.Element, controlName, cancellationToken);
+            if (refreshedMatches.Count != 1)
+                return new(false, "The approved control is no longer a unique visible target. No action was taken.");
+
+            var refreshedControl = refreshedMatches[0];
+            if (DestructiveButton.IsMatch(refreshedControl.Current.Name) || ExternalImpactButton.IsMatch(refreshedControl.Current.Name))
+                return new(false, "The refreshed control is blocked by AURIX's action policy. No action was taken.");
+
+            if (refreshedControl.Current.ControlType == ControlType.CheckBox)
+            {
+                if (!refreshedControl.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) || toggle is not TogglePattern togglePattern)
+                    return new(false, "The checkbox does not expose a supported toggle action. No action was taken.");
+                togglePattern.Toggle();
+            }
+            else if (refreshedControl.Current.ControlType == ControlType.TabItem ||
+                     refreshedControl.Current.ControlType == ControlType.ListItem ||
+                     refreshedControl.Current.ControlType == ControlType.RadioButton)
+            {
+                if (!refreshedControl.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selection) || selection is not SelectionItemPattern selectionPattern)
+                    return new(false, "The control does not expose a supported selection action. No action was taken.");
+                selectionPattern.Select();
+            }
+            else
+            {
+                if (!refreshedControl.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) || invoke is not InvokePattern invokePattern)
+                    return new(false, "The control does not expose a supported invoke action. No action was taken.");
+                invokePattern.Invoke();
+            }
+
+            return new(true, $"Windows accepted the approved {controlTypeName} action for “{controlName}” in {refreshedTarget.Window.Title}. Check the application to confirm its resulting state.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (ElementNotAvailableException)
+        {
+            return new(false, $"The “{controlName}” control or its window changed before AURIX could activate it.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new(false, $"AURIX could not safely activate “{controlName}”: {ex.Message}");
+        }
+    }
+
+    private static List<AutomationElement> FindNamedActivatableControls(
+        AutomationElement window, string requestedName, CancellationToken cancellationToken)
+    {
+        var elements = window.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        var matches = new List<AutomationElement>();
+        for (var index = 0; index < elements.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var element = elements[index];
+                var current = element.Current;
+                if (!current.IsControlElement || !current.IsEnabled || current.IsOffscreen || current.IsPassword ||
+                    !string.Equals(current.Name?.Trim(), requestedName.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var type = current.ControlType;
+                if (type == ControlType.Button || type == ControlType.MenuItem || type == ControlType.Hyperlink ||
+                    type == ControlType.TabItem || type == ControlType.ListItem || type == ControlType.CheckBox ||
+                    type == ControlType.RadioButton)
+                    matches.Add(element);
+            }
+            catch (ElementNotAvailableException) { }
+            catch (InvalidOperationException) { }
+        }
+        return matches;
+    }
+
     public static DesktopUiActionResult TypeText(
         string appName,
         string controlName,
@@ -349,8 +535,15 @@ public static class DesktopInteractionService
 
     private static (bool Success, string Message, TargetWindow? Window) FindTargetWindow(string appName)
     {
-        if (!ProcessNames.TryGetValue(appName, out var allowedProcesses))
+        var isExactWindow = appName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        var exactTitle = isExactWindow ? appName["window:".Length..].Trim() : string.Empty;
+        if (isExactWindow && exactTitle.Length == 0)
+            return (false, "AURIX needs the exact visible window title after window:.", null);
+
+        if (!isExactWindow && !ProcessNames.TryGetValue(appName, out _))
             return (false, $"“{appName}” is not in AURIX's supported application list.", null);
+
+        ProcessNames.TryGetValue(appName, out var allowedProcesses);
 
         try
         {
@@ -369,8 +562,17 @@ public static class DesktopInteractionService
 
                     using var process = Process.GetProcessById(current.ProcessId);
                     var processName = process.ProcessName;
-                    if (!allowedProcesses.Contains(processName, StringComparer.OrdinalIgnoreCase))
+                    if (isExactWindow)
+                    {
+                        if (processName.Equals("Aurix.Desktop", StringComparison.OrdinalIgnoreCase) ||
+                            !string.Equals(current.Name, exactTitle, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                    }
+                    else if (allowedProcesses is null ||
+                             !allowedProcesses.Contains(processName, StringComparer.OrdinalIgnoreCase))
+                    {
                         continue;
+                    }
 
                     matches.Add(new TargetWindow(element, current.Name ?? processName, processName, current.ProcessId));
                 }

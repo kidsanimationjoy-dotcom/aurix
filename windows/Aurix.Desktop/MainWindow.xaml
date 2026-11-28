@@ -88,7 +88,7 @@
 
       <StackPanel Grid.Row="0">
         <TextBlock Text="Hands-free AURIX" FontSize="21" FontWeight="SemiBold"/>
-        <TextBlock Text="Enable this once. AURIX stays in the system tray and listens locally for “AURIX” or “Hey AURIX”. No clap is needed. It greets you, then listens for your instruction."
+        <TextBlock Text="Enable this once. AURIX stays in the system tray and listens locally for the wake phrase “AURIX” or “Hey AURIX”. A confirmed wake phrase activates one command capture, then AURIX returns to standby."
                    Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,12"/>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Button x:Name="HandsFreeButton" Content="Enable hands-free" Click="HandsFreeButton_Click"
@@ -98,14 +98,20 @@
           <Button x:Name="TestMicrophoneButton" Content="Test microphone (local)" Click="TestMicrophoneButton_Click"
                   Background="#244C5A" BorderBrush="#4389A4" Padding="12,9" Margin="0,0,8,0"
                   ToolTip="Runs a short microphone and speech test. Audio is processed locally and is not saved."/>
-          <Button x:Name="ShowCharacterButton" Content="Show character" Click="ShowCharacterButton_Click"
+          <Button x:Name="VoiceSettingsButton" Content="Voice Studio" Click="VoiceSettingsButton_Click"
+                  Background="#315071" BorderBrush="#5A83B0" Padding="12,9" Margin="0,0,8,0"
+                  ToolTip="Choose, preview and tune AURIX's installed Windows voice."/>
+          <Button x:Name="ShowCharacterButton" Content="Show AURIX HUD" Click="ShowCharacterButton_Click"
                   Background="#173A55" BorderBrush="#3D789B" Padding="12,9" Margin="0,0,8,0"
-                  ToolTip="Show the AURIX desktop character again."/>
+                  ToolTip="Open the full-screen AURIX HUD."/>
+          <TextBlock x:Name="VoiceStatusText" Text="Checking installed voice…"
+                     Foreground="#9CB0CC" FontSize="11" TextWrapping="Wrap"
+                     VerticalAlignment="Center" Margin="0,0,8,0"/>
           <TextBlock x:Name="ListeningStatusText" Text="Hands-free is off. The microphone is not in use."
                      Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap"
                      VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
-        <TextBlock Text="While waiting, AURIX uses a local wake-word-only grammar. Say “AURIX” or “Hey AURIX” directly; it replies “Yes, boss” and then listens for one instruction. Afterward it returns to wake-word mode."
+        <TextBlock Text="While waiting, AURIX uses a local wake-word-only grammar. Say “AURIX” or “Hey AURIX” to activate it. AURIX then listens for one instruction and returns to wake-word standby afterward."
                    Foreground="#839BB9" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,14"/>
         <Border Background="#10253B" BorderBrush="#2B5577" BorderThickness="1"
                 CornerRadius="12" Padding="12" Margin="0,0,0,14">
@@ -128,7 +134,7 @@
                            Padding="10,7" Background="#0A1728" Foreground="#F1F7FF"
                            BorderBrush="#34516F" BorderThickness="1"
                            ToolTip="Pairing token printed by the local AURIX companion"/>
-              <TextBlock Text="Recognised speech is sent as text to your selected local AI provider; microphone audio stays on this PC. OpenJarvis is primary; Ollama is a direct local model option and automatic fallback, with Codex available when paired. AURIX validates every proposed action and asks before running it. Button actions are limited to Notepad, Paint and Calculator; text entry is limited to Notepad."
+              <TextBlock Text="Recognised speech is sent as text to your selected local AI provider; microphone audio stays on this PC. OpenJarvis is primary; Ollama is a direct local model option and automatic fallback, with Codex available when paired. AURIX can use named controls in supported apps or an exact visible window title. It previews actions, asks before changes, and blocks sensitive fields and high-impact buttons."
                          Foreground="#839BB9" FontSize="10" TextWrapping="Wrap" Margin="0,0,12,5"/>
               <TextBlock x:Name="AiConnectionStatusText"
                          Text="Primary: Stanford OpenJarvis. Local Ollama is the no-key fallback; Codex is available when the AURIX companion is paired."
@@ -194,7 +200,7 @@
         <StackPanel>
           <TextBlock Text="WHAT THIS BUILD CAN DO" FontSize="11" FontWeight="Bold" Foreground="#8EA6C7"/>
           <TextBlock Text="• Wait for “AURIX” or “Hey AURIX” locally while the app is in the system tray&#10;• Listen for one spoken instruction after the wake phrase, then return to wake mode&#10;• Launch supported Windows applications and open several as one task&#10;• Inspect visible window titles and accessible controls in supported apps&#10;• Click exact named buttons in Notepad, Paint or Calculator only after your approval
-• Enter text only into approved Notepad fields after your approval&#10;• Block destructive button names and refuse password or secret fields&#10;• Create an approved new .txt file in Desktop or Documents without overwriting existing files&#10;• Let the character roam around the desktop while idle, or pause roaming&#10;• Stop the remaining steps of a running task&#10;• Keep a local task action history that omits spoken and typed content&#10;• Check Microsoft Defender status and request a confirmed quick scan"
+• Enter text only into approved Notepad fields after your approval&#10;• Block destructive button names and refuse password or secret fields&#10;• Create an approved new .txt file in Desktop or Documents without overwriting existing files&#10;• Show the full-screen animated AURIX HUD when you call it&#10;• Stop the remaining steps of a running task&#10;• Keep a local task action history that omits spoken and typed content&#10;• Check Microsoft Defender status and request a confirmed quick scan"
                      TextWrapping="Wrap" LineHeight="24" FontSize="13" Margin="0,10,0,0"/>
           <TextBlock Text="Hands-free requires a locally installed English Windows speech recognizer and microphone permission. Wake-word detection is local, requires no clap, and does not save room audio or upload it. General questions require a configured local AI provider; computer actions remain bounded to documented apps and explicit approvals."
                      TextWrapping="Wrap" Foreground="#F0C58C" FontSize="12" Margin="0,14,0,0"/>

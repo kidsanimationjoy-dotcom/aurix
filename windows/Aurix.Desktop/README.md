@@ -4,25 +4,34 @@ This is the native Windows desktop companion for AURIX. It is a real WPF desktop
 
 ## Desktop character preview
 
-The active desktop presence is the full-body male anime character selected by the AURIX user. The transparent PNG is embedded in the WPF application, so the character does not depend on a remote image download. The overlay stays visible in idle mode and reacts to listening, thinking and speaking states with whole-body floating, gentle breathing, sway, a subtle bounce and state-based aura changes.
+The desktop presence is an full-screen AURIX HUD using the supplied interface artwork, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
 
-The current illustration is a single flattened pose. It does not contain separate eye, mouth, hair or limb layers, so independent facial expressions, true phoneme-level lip-sync and articulated gestures are not claimed. Professional rigging, dragging/roaming, edge docking, multi-monitor-aware placement and live device testing remain future work.
+The current mouth movement is a simple speech-reactive animation, not phoneme-accurate lip-sync. Pointer following is a visual gaze cue, not semantic recognition of every object on screen. Roaming and wake animation still need smoothness testing on the target laptop.
 
-## Stream Studio (OBS integration preview)
+## AURIX Studio — OBS creator control room
 
-The desktop shell includes **Stream Studio**, an initial local OBS Studio integration.
+AURIX Studio is a multi-tab control room for a locally connected OBS Studio installation. It is built around OBS WebSocket v5. After an approved change, AURIX reads the state back from OBS instead of assuming the command succeeded.
+
+### Connect OBS
 
 1. Open OBS Studio and enable its WebSocket server in **Tools → WebSocket Server Settings**.
 2. Keep the default local endpoint `ws://127.0.0.1:4455`, unless you deliberately changed the OBS port.
-3. Set an OBS WebSocket password in OBS. AURIX does not save the password; it is used only in memory for the active connection.
-4. Open AURIX and select **Stream Studio**. Enter the endpoint and password, then select **Connect OBS**.
-5. Refresh to load scene names and the current stream/recording status.
+3. Set an OBS WebSocket password in OBS.
+4. Open **AURIX Studio**, enter the endpoint and password, then select **Connect OBS**. The password is held in memory only and is cleared from the field after connecting.
 
-This preview can read the scene list and current scene, switch scenes, and start/stop local recording or a live stream. AURIX asks for confirmation before each scene switch, recording change and live broadcast change, then re-reads OBS status. An OBS command is not reported complete if OBS rejects it or the status check fails.
+For unencrypted `ws://`, AURIX allows only localhost or a loopback IP. Use `wss://` for a remote endpoint. Keep OBS WebSocket protected by a strong password; do not expose its port directly to the public internet.
 
-Use a loopback address for unencrypted `ws://` connections. AURIX blocks unencrypted non-local endpoints; use `wss://` if a remote endpoint is intentionally configured. Keep OBS WebSocket protected by a strong password and do not expose its port to the public internet.
+### What Studio controls
 
-**Scope:** this is an OBS control slice only. Twitch OAuth/chat moderation, Discord bot integration, overlay generation, stream analytics and multi-service creator workflows are not included in this preview yet. Stream Studio requires OBS Studio with obs-websocket v5 enabled.
+- **Live & Scenes:** inspect scenes and the current program scene; switch scenes; read live and recording status; start/stop recording; start/stop a live broadcast.
+- **Audio:** inspect OBS audio inputs, read mute and volume states, mute/unmute a selected input, and set its volume within AURIX's conservative 0–200% control range.
+- **Sources & Studio Mode:** inspect sources in a selected scene, show/hide one selected source, enable/disable Studio Mode, take preview to program, select an OBS scene transition, and set a configurable transition duration (50–20,000 ms).
+- **Overlays:** build a branded lower-third from your own title and subtitle, select Azure/Gold/Graphite styling, preview the text, then add it to the selected OBS scene as a local Browser Source. The HTML is generated locally, user text is HTML-encoded, and AURIX verifies the new source appears in OBS.
+- **Performance:** read OBS-reported CPU usage, memory, available recording disk, render FPS, average frame-render time and skipped-frame counters.
+
+AURIX asks before changes that affect the scene, source visibility, stream, recording, audio mute/volume, Studio Mode or transition. It checks the resulting state in OBS before reporting the change as confirmed. Taking preview to program or starting a live broadcast can affect what viewers see, so those actions receive clear confirmation prompts.
+
+**Not included in this build:** Twitch OAuth/chat moderation, Discord bot integration, advanced animated overlay packs, stream analytics history/dashboards and cross-service creator workflows. Those still require separate platform integrations. Those are separate integrations, not features that this OBS connection silently provides. Studio requires OBS Studio with obs-websocket v5 enabled.
 
 ## Check laptop readiness before enabling hands-free
 
@@ -36,7 +45,7 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 
 1. Enable **hands-free** once in the AURIX window.
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
-3. AURIX displays its full-body male anime character near the lower-right of the primary display and says, **“Yes, boss. What would you like me to do?”**
+3. AURIX descends from the top of the display and says, **“AURIX is here. What are we working on?”** using the voice selected in Voice Studio.
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
 5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
 
@@ -70,7 +79,7 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 ### Daily use
 
 1. Open AURIX Desktop and enable **hands-free** once.
-2. Say **“AURIX”** or **“Hey AURIX”**. No clap is required. AURIX says **“Yes, boss. What would you like me to do?”**
+2. Say **“AURIX”** or **“Hey AURIX”**. No clap is required. AURIX says **“AURIX is here. What are we working on?”** and captures one instruction.
 3. Speak one instruction after the greeting, or type it into the manual task box.
 4. For OpenJarvis, select **Start local server** and wait until the health check and model are ready. For Ollama, make sure the Ollama desktop service is running and a local model is installed.
 5. AURIX uses OpenJarvis first by default. If its local readiness check fails, AURIX tries a paired and ready Codex backup, then checks for local Ollama. You can also select Ollama or Codex directly in the provider list.
@@ -78,15 +87,23 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 
 AURIX sends recognised speech as text to the selected local AI provider; microphone audio stays on this PC. The model returns an answer or a proposed plan. AURIX independently validates the result against its action schema, supported applications, and the user's latest instruction. It displays a proposed plan and asks for approval before execution.
 
-AI-proposed button actions are limited to Notepad, Paint and Calculator, require exact user-named targets and individual approval, and are blocked for destructive or external-impact controls. Text entry remains limited to Notepad, with a separate approval. Browser navigation, messaging, arbitrary shell commands and unrestricted keyboard/mouse control are not exposed to the model.
+AI-proposed UI actions can target Notepad, Paint and Calculator, or an exact visible window title using `window:<title>`. AURIX requires the user to name the exact window and control, finds one unique accessible control, asks before changing it, and re-resolves the target after approval. Sensitive fields and destructive or external-impact buttons remain blocked. UI Automation does not expose every control in every application; arbitrary shell commands, hidden actions and unrestricted coordinate-based mouse/keyboard control are not exposed to the model.
 
 **Codex remains an optional authenticated backup provider.** Select it in the AI provider menu, connect the local AURIX companion, verify its operating-system sandbox, and complete the official Codex sign-in if required.
 
 The last 12 user/assistant turns are kept in memory for the current desktop session only; use **Clear conversation** to erase this in-memory context. AURIX's audit log records bounded task metadata rather than dictated instructions or entered text.
 
+## Voice Studio
+
+Open **Voice Studio** from the main AURIX window to see enabled English Windows speech voices, their gender/language, and whether their name is marked Natural/Online or Standard. Female voices are prioritized in the list. Select one and preview it before saving; speaking rate and volume are adjustable and saved.
+
+AURIX prefers the user's saved voice. With no saved selection, it prefers an installed English female voice and then the best-labelled available option. If Windows does not have an English female voice installed, AURIX reports that limitation; it does not claim to have generated a human or neural voice. The preview is the actual installed Windows voice, so clarity and naturalness depend on the voices available on that PC.
+
+Spoken answers are cleaned of Markdown markers, code blocks and raw URLs before text-to-speech. This makes replies easier to listen to, but does not upgrade the underlying Windows speech engine.
+
 ## Voice privacy and requirements
 
-The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. Once the wake phrase is accepted, AURIX speaks its boss greeting; only when the greeting finishes does it load a one-command dictation grammar. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service.
+The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts one-command dictation after the greeting finishes. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
 
 AURIX itself does not save microphone recordings or send room audio to an AURIX cloud service. The microphone remains active for local wake-word detection while hands-free is enabled. You can pause it from the main window or the tray menu, and exiting AURIX releases it. Windows microphone privacy settings still apply. If an English offline recognizer or microphone device is unavailable, AURIX reports the problem and typed commands remain available.
 
@@ -100,9 +117,12 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - Multi-app launch tasks.
 - Approval-gated normal close requests for Notepad, Paint and Calculator; AURIX never force-terminates an app, and the app may show its own save prompt.
 - Read-only inspection of visible window titles and process names.
-- Read-only inspection of named UI Automation controls in supported apps. Field contents and password controls are not read.
+- Read-only inspection of named UI Automation controls in supported apps or an exact visible window title.
 - Exact-name button activation through UI Automation, only after an approval prompt.
-- Text entry into an exact-name editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
+- Text entry into an exact-name non-sensitive editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
+- Activation of named tabs, menu items, links, list items, checkboxes and radio buttons when Windows UI Automation exposes a unique accessible target.
+- A restricted shortcut list (for example Ctrl+S, Ctrl+F, Ctrl+Z and F5), sent only to the exact named foreground window after confirmation.
+- Listing top-level `.txt` files in Desktop/Documents and reading one exact `.txt` file there after confirmation. Reads are size-limited, reject credential-like names and do not follow reparse points.
 - Destructive button names (delete, remove, erase, format, wipe, uninstall and reset) are blocked.
 - Password, PIN, payment-code, token, secret and recovery-code fields are refused.
 - Ambiguous or duplicate control matches are refused rather than guessed.
@@ -129,14 +149,20 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Inspect controls in Notepad`
 - `Click button "Save" in Notepad`
 - `Type "Hello AURIX" into "Search" in Edge`
+- `Press Ctrl+S in Notepad`
+- `List text files in Documents`
+- `Read "meeting-notes.txt" in Documents`
+- For another app: `Click the "Open" button in Settings - Display` (the exact window title must be supplied to the AI plan as `window:Settings - Display`)
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI-proposed button actions are limited to Notepad, Paint and Calculator; text entry remains Notepad-only. All clicks, text changes and graceful close requests require explicit approval.
+Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. Generic UI Automation actions require the exact visible window title and exact named control. All clicks, control activations, keyboard shortcuts, file reads and text changes require explicit approval.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 
 For a button click, AURIX must find exactly one visible, enabled button with that exact name. Buttons whose names suggest sending, sharing, purchasing, paying, transferring, submitting or publishing display an additional warning. Destructive button names are blocked.
 
 For text entry, AURIX must find exactly one visible editable field with the exact name requested. It shows the text preview and asks for approval before replacing the field's current value. It will not submit the form. UI Automation providers differ, so some applications or fields may not expose a usable named control; AURIX reports that limitation rather than forcing input.
+
+For keyboard shortcuts, AURIX accepts only its fixed low-risk list, requires the target app/window and shortcut to be named, asks for approval, re-resolves the window, and checks that it is the foreground window before sending. For text-file reads, AURIX only reads one exact `.txt` file inside Desktop or Documents after approval, with a 64 KB cap and filename-based credential refusal. Listing shows top-level `.txt` names and metadata only.
 
 ## Local task audit log
 

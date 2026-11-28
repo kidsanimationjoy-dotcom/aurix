@@ -37,25 +37,7 @@ public partial class MainWindow : Window
         AiConnectionStatusText.Text = string.IsNullOrEmpty(_companionToken)
             ? "Local AI choices: OpenJarvis (primary), Ollama (no API key), or the optional paired Codex backup. Install a local model and start its local service."
             : "OpenJarvis is primary. Ollama is available as a direct local fallback; a saved Codex pairing token is also available as backup.";
-        try
-        {
-            _speechSynthesizer = new SpeechSynthesizer();
-            _speechSynthesizer.SpeakCompleted += (_, args) => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (args.Cancelled)
-                    return;
-
-                if (_greetingPending)
-                {
-                    _greetingPending = false;
-                    _handsFreeVoice?.BeginCommandListeningAfterGreeting();
-                    return;
-                }
-
-                SetCompanionIdle();
-            }));
-        }
-        catch { _speechSynthesizer = null; }
+        InitializeSpeechSynthesizer();
         _animeCompanion = new AnimeCompanionWindow();
         Loaded += async (_, _) =>
         {
@@ -70,6 +52,88 @@ public partial class MainWindow : Window
         window.Show();
     }
 
+    private void InitializeSpeechSynthesizer()
+    {
+        try
+        {
+            _speechSynthesizer?.SpeakAsyncCancelAll();
+            _speechSynthesizer?.Dispose();
+            var synthesizer = new SpeechSynthesizer();
+            var preferences = SpeechVoiceSettingsStore.Load();
+            var voices = synthesizer.GetInstalledVoices()
+                .Where(item => item.Enabled &&
+                    item.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            var femaleVoices = voices
+                .Where(item => item.VoiceInfo.Gender == VoiceGender.Female)
+                .ToArray();
+            var selected = femaleVoices.FirstOrDefault(item =>
+                    item.VoiceInfo.Name.Equals(preferences.VoiceName, StringComparison.OrdinalIgnoreCase))
+                ?? femaleVoices.OrderByDescending(item =>
+                        item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ||
+                        item.VoiceInfo.Name.Contains("Online", StringComparison.OrdinalIgnoreCase))
+                    .FirstOrDefault();
+            if (selected is null)
+            {
+                synthesizer.Dispose();
+                _speechSynthesizer = null;
+                VoiceStatusText.Text = "AURIX requires an installed English female Windows voice. Install one in Windows Speech settings before enabling spoken replies.";
+                return;
+            }
+
+            synthesizer.SelectVoice(selected.VoiceInfo.Name);
+            synthesizer.Rate = Math.Clamp(preferences.Rate, -2, 2);
+            synthesizer.Volume = Math.Clamp(preferences.Volume, 0, 100);
+            synthesizer.SpeakCompleted += SpeechSynthesizer_SpeakCompleted;
+            _speechSynthesizer = synthesizer;
+            VoiceStatusText.Text = $"Female voice locked: {selected.VoiceInfo.Name}. Open Voice Studio to preview the sound.";
+        }
+        catch (Exception ex)
+        {
+            _speechSynthesizer = null;
+            if (VoiceStatusText is not null)
+                VoiceStatusText.Text = "Speech output is unavailable: " + ex.Message;
+        }
+    }
+
+    private void SpeechSynthesizer_SpeakCompleted(object? sender, SpeakCompletedEventArgs args)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (args.Cancelled)
+            {
+                if (_greetingPending)
+                {
+                    _greetingPending = false;
+                    _handsFreeVoice?.BeginCommandListeningAfterGreeting();
+                }
+                else SetCompanionIdle();
+                return;
+            }
+            if (_greetingPending)
+            {
+                _greetingPending = false;
+                _handsFreeVoice?.BeginCommandListeningAfterGreeting();
+                return;
+            }
+            SetCompanionIdle();
+        }));
+    }
+
+    private void VoiceSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _speechSynthesizer?.SpeakAsyncCancelAll();
+        var window = new VoiceSettingsWindow { Owner = this };
+        if (window.ShowDialog() == true)
+        {
+            InitializeSpeechSynthesizer();
+            VoiceStatusText.Text = "Voice settings saved. AURIX will use this voice, rate and volume from now on.";
+            TaskOutputText.Text = "Voice settings saved.";
+            ListeningStatusText.Text = "Voice updated. Test it with Voice Studio or ask AURIX a question.";
+        }
+    }
+
+
     internal bool HasRequiredStartupControls(out string missingControls)
     {
         var required = new (string Name, object? Control)[]
@@ -81,6 +145,8 @@ public partial class MainWindow : Window
             (nameof(HandsFreeButton), HandsFreeButton),
             (nameof(VoiceDiagnosticsButton), VoiceDiagnosticsButton),
             (nameof(TestMicrophoneButton), TestMicrophoneButton),
+            (nameof(VoiceSettingsButton), VoiceSettingsButton),
+            (nameof(VoiceStatusText), VoiceStatusText),
             (nameof(ShowCharacterButton), ShowCharacterButton),
             (nameof(ListeningStatusText), ListeningStatusText),
             (nameof(AiProviderCombo), AiProviderCombo),
@@ -342,7 +408,7 @@ public partial class MainWindow : Window
     {
         _codexReady = status.CanChat;
         AiConnectionStatusText.Text = status.CanChat
-            ? "AI READY — local Codex is signed in and the sandbox is verified. Voice requests can receive answers or propose approved plans; AI button actions are limited to Notepad, Paint and Calculator; text entry is limited to Notepad."
+            ? "AI READY — local Codex is signed in and the sandbox is verified. AURIX can use approved named controls in supported apps or an exact visible window title; sensitive fields and external-impact buttons remain blocked."
             : $"Companion connected. Codex installed: {status.Installed}; signed in: {status.SignedIn}; profile prepared: {status.ProfilePrepared}; sandbox verified: {status.SandboxVerified}. {status.Message}";
     }
 
@@ -607,7 +673,7 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
-            ShowCompanionCharacter("Speaking", "Yes, boss. What would you like me to do?");
+            ShowCompanionCharacter("Arriving", "AURIX is ready for your instruction");
             if (_speechSynthesizer is null)
             {
                 voice.BeginCommandListeningAfterGreeting();
@@ -618,7 +684,7 @@ public partial class MainWindow : Window
             {
                 _greetingPending = true;
                 _speechSynthesizer.SpeakAsyncCancelAll();
-                _speechSynthesizer.SpeakAsync("Yes, boss. What would you like me to do?");
+                _speechSynthesizer.SpeakAsync("AURIX is here. What are we working on?");
             }
             catch
             {
@@ -811,7 +877,7 @@ public partial class MainWindow : Window
         var providerName = useOpenJarvis ? "Stanford OpenJarvis" : useOllama ? "Local Ollama" : "Codex";
         var token = CurrentCompanionToken();
         const string actionContract = """
-You are translating a user's voice request into either an answer or a proposed AURIX desktop plan. Address the user as “boss” when conversationally appropriate.
+You are AURIX, a capable, calm, confident, friendly Windows desktop copilot with a distinct natural personality. Speak naturally and directly. Avoid repetitive catchphrases, avoid calling the user “boss”, and never pretend to have completed an action. Understand follow-up instructions using the conversation context. First answer ordinary questions helpfully. For computer tasks, propose only supported actions and be precise about limitations.
 Return exactly one raw JSON object. Do not use Markdown or code fences.
 
 Supported formats:
@@ -822,17 +888,20 @@ Supported formats:
   {"kind":"inspect_windows"},
   {"kind":"inspect_controls","app":"Notepad"},
   {"kind":"click_button","app":"Notepad","button":"Save"},
+  {"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"},
+  {"kind":"press_shortcut","app":"Notepad","shortcut":"CTRL+S"},
   {"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello"},
+  {"kind":"list_text_files","folder":"Documents"},
+  {"kind":"read_text_file","folder":"Documents","filename":"notes.txt"},
   {"kind":"create_text_file","folder":"Desktop","filename":"notes.txt","content":"My notes"}
 ]}
 
-Use only these exact action kinds and fields. Use only these apps:
-Notepad, Calculator, Paint, File Explorer, Microsoft Edge, Google Chrome, Windows Terminal, Discord, Spotify.
-Application launching and read-only inspection may target any app in that allowlist. AI-proposed button clicks are limited to Notepad, Paint and Calculator, require exact user-named targets and individual approval, and are blocked for destructive or external-impact controls. Text entry remains Notepad-only. A create_text_file action may create a brand-new UTF-8 .txt file in the user's Desktop or Documents folder only; the user must explicitly provide the exact filename, destination folder and full contents, then approve the exact file operation. Existing files are never overwritten. Use "answer" for other UI changes.
+Use only these exact action kinds and fields. Use these app names when they match: Notepad, Calculator, Paint, File Explorer, Microsoft Edge, Google Chrome, Windows Terminal, Discord, Spotify. For any other app, use app value "window:<exact visible window title>" only when the user explicitly named that exact title in the latest instruction. If the title is unknown, first use read-only open-window inspection and ask the user to identify the target.
+Application launching and read-only inspection may target the named app allowlist. UI actions may target Notepad, Paint and Calculator, or an exact visible window title using the window:<title> form. Button clicks require the exact user-named button, a unique accessible control and individual approval. The activate_control action can use named buttons, tabs, menu items, links, list items, checkboxes and radio buttons exposed by Windows UI Automation in an exact visible window. Every activation requires an exact user-named control and approval; destructive, external-impact and sensitive controls are blocked. The press_shortcut action is limited to AURIX's fixed shortcut allowlist and sends keys only after the named window is focused and verified. Text entry requires exact user-provided text, a named non-sensitive field and individual approval; AURIX never submits the form or sends the message. A list_text_files action may list only top-level .txt filenames and metadata in Desktop or Documents. A read_text_file action may read one exact .txt filename from Desktop or Documents only after the user names that file and folder; it requires approval, is limited to 64 KB, and refuses credential-like filenames. A create_text_file action may create a brand-new UTF-8 .txt file in Desktop or Documents only after the user provides the exact filename, folder and full contents and approves; existing files are never overwritten. Use "answer" for all other file operations.
 A plan may contain one to five steps. Use "answer" for anything outside this exact capability set.
 Only propose an application launch if the user explicitly asks to open, launch or start that exact app. Only propose a close_application step if the user explicitly asks to close the exact named Notepad, Paint or Calculator app; AURIX sends a normal Windows close request and never force-terminates the process. Only propose open-window inspection when the user asks to show/list/inspect open windows or apps. Only propose control inspection when the user explicitly asks to inspect/show/list controls, buttons or fields in that exact app. Do not add extra apps or inspection steps just because they seem useful or because an app is mentioned in another context.
 Only propose a click when the exact button label appears in the user's latest instruction as the target of a click/press/select/activate request. Only propose text entry when the exact text and exact field label both appear in the user's latest instruction together with an affirmative type/enter/write/paste request. Do not infer or invent a button, text value, or field name: AURIX independently checks these values against that latest instruction.
-Do not propose shell commands, scripts, arbitrary file reads or writes, arbitrary paths, network access, browser navigation, purchases, payments, message sending, publishing, account changes, password/secret fields, or destructive actions. The single create_text_file action is the only supported file-write exception and must follow its strict filename, folder, exact-content and approval rules.
+Do not propose shell commands, scripts, arbitrary file paths, network access, browser navigation, purchases, payments, message sending, publishing, account changes, password/secret fields, or destructive actions. File operations are limited to the exact .txt list/read/create actions above in Desktop or Documents.
 AURIX will independently validate your JSON, display the exact plan, ask the user to approve it, and retain its own per-action approval gates. You cannot authorise or execute an action yourself. Never claim that a proposed action has already happened.
 """;
 
@@ -1005,7 +1074,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
             {
                 TaskOutputText.Text = $"AI request could not complete safely: {ex.Message}";
                 ListeningStatusText.Text = "AI request finished with an issue.";
-                SpeakAnswer("Boss, I could not complete that request. " + ex.Message);
+                SpeakAnswer("I could not complete that request. " + ex.Message);
             }
         }
         finally
@@ -1029,11 +1098,17 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         if (_speechSynthesizer is null || string.IsNullOrWhiteSpace(answer))
             return;
 
+        var spoken = SpeechTextFormatter.ToSpeakableText(answer);
+        if (spoken.Length == 0)
+        {
+            SetCompanionIdle();
+            return;
+        }
+
         try
         {
             _speechSynthesizer.SpeakAsyncCancelAll();
             ShowCompanionCharacter("Speaking", "AURIX is speaking");
-            var spoken = answer.Length > 1800 ? answer[..1800] + ". The rest of the answer is shown on screen." : answer;
             _speechSynthesizer.SpeakAsync(spoken);
         }
         catch
