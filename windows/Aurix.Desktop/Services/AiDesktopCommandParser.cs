@@ -230,6 +230,21 @@ public static class AiDesktopCommandParser
     }
 
 
+    private static bool ExplicitlyRequestedShortcut(string shortcut, string displayName, string userPrompt)
+    {
+        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) &&
+            !ExplicitlyNamedWindowTarget(displayName, userPrompt))
+            return false;
+        var normalizedPrompt = Regex.Replace(userPrompt, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
+        var normalizedShortcut = Regex.Replace(shortcut, @"\s+", string.Empty)
+            .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .ToUpperInvariant();
+        return normalizedPrompt.Contains(normalizedShortcut, StringComparison.Ordinal) &&
+            Regex.IsMatch(userPrompt, @"\b(?:press|use|send|trigger)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
     private static bool ExplicitlyRequestedControl(string control, string displayName, string userPrompt)
     {
         var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
@@ -437,6 +452,21 @@ public static class AiDesktopCommandParser
                 return new DesktopTaskStep(DesktopTaskStepKind.CreateTextFile,
                     "Create " + fileName + " in " + folder,
                     TargetApp: folder, TargetName: fileName, InputText: content);
+            }
+            case "press_shortcut":
+            {
+                RequireOnlyProperties(item, "kind", "app", "shortcut");
+                var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "send keyboard shortcuts");
+                var shortcut = RequiredString(item, "shortcut", 1, 32).Trim().ToUpperInvariant();
+                if (!DesktopInteractionService.IsApprovedShortcut(shortcut))
+                    throw new InvalidOperationException("AURIX allows only its documented, low-risk keyboard shortcut list.");
+                if (!ExplicitlyRequestedShortcut(shortcut, app.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX requires the exact keyboard shortcut and target window in an explicit instruction.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.PressShortcut,
+                    "Press " + shortcut + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    TargetName: shortcut);
             }
             case "type_text":
             {
