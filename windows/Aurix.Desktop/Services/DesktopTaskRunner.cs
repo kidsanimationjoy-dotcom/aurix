@@ -115,6 +115,27 @@ public static class DesktopTaskRunner
                         hasFailure |= !type.Success;
                         break;
 
+                    case DesktopTaskStepKind.ListTextFiles:
+                        progress?.Invoke($"Listing .txt files in {step.TargetApp}…");
+                        var listing = DesktopFileService.ListTextFiles(
+                            step.TargetApp ?? string.Empty, cancellationToken);
+                        output.Add(listing.Message);
+                        stepSucceeded = listing.Success;
+                        hasFailure |= !listing.Success;
+                        break;
+
+                    case DesktopTaskStepKind.ReadTextFile:
+                        progress?.Invoke($"Preparing to read {step.TargetName}…");
+                        var read = DesktopFileService.ReadTextFile(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(read.Message);
+                        stepSucceeded = read.Success;
+                        hasFailure |= !read.Success;
+                        break;
+
                     case DesktopTaskStepKind.CreateTextFile:
                         progress?.Invoke($"Preparing a new text file in {step.TargetApp}…");
                         var file = DesktopFileService.CreateTextFile(
