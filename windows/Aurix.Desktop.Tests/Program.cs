@@ -196,6 +196,20 @@ Check("exact user text can target a named non-sensitive field in another window"
     genericWindowType.Plan.Steps[0].TargetApp == "window:Settings - Display" &&
     genericWindowType.Plan.Steps[0].InputText == "Hello");
 
+var activateDisplayTab = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab in Settings - Display");
+Check("exact named tab can be activated in a visible window",
+    activateDisplayTab.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ActivateControl &&
+    activateDisplayTab.Plan.Steps[0].TargetName == "Advanced display");
+
+Reject("control activation requires exact visible window title",
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab");
+Reject("sensitive or external-impact control activation rejected",
+    """{"type":"desktop_plan","summary":"Send a message","steps":[{"kind":"activate_control","app":"window:Discord - Chat","control":"Send"}]}""",
+    "Click the Send button in Discord - Chat");
+
 var multilinePrompt = "Type \"Hello\nWorld\" into \"Text Editor\" in Notepad";
 var typeJson =
     """{"type":"desktop_plan","summary":"Enter supplied text","steps":[{"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello\nWorld"}]}""";
