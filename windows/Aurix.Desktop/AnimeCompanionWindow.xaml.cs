@@ -9,7 +9,7 @@ using System.Windows.Threading;
 namespace Aurix.Desktop;
 
 /// <summary>
-/// Renders the character design selected by the AURIX user. The selected transparent PNG is embedded as a binary assembly resource so it ships with the application and does not need a network download.
+/// Renders the selected character with a click-through artwork layer and a separate interactive control strip. The transparent PNG is embedded in the application package.
 /// </summary>
 public partial class AnimeCompanionWindow : Window
 {
