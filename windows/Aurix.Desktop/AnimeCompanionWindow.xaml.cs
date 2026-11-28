@@ -31,6 +31,7 @@ public partial class AnimeCompanionWindow : Window
     private DateTime _entryStartedAt = DateTime.MinValue;
     private double _entryTargetTop;
     private bool _isEntering;
+    private bool _hasPositioned;
     private string _state = "Idle";
     private DateTime _lastRoamingFrame = DateTime.UtcNow;
     private bool _roamingEnabled = true;
@@ -80,7 +81,8 @@ public partial class AnimeCompanionWindow : Window
         _roamingTimer.Tick += (_, _) => AdvanceRoamingWaypoint();
         Loaded += (_, _) =>
         {
-            PositionCharacter();
+            if (!_hasPositioned)
+                PositionCharacter();
             _lastRoamingFrame = DateTime.UtcNow;
             if (_roamingEnabled)
                 _roamingTimer.Start();
@@ -165,6 +167,7 @@ public partial class AnimeCompanionWindow : Window
         _roamingWaypointIndex = FindNearestRoamingWaypoint();
         _roamingTarget = new System.Windows.Point(Left, Top);
         UpdateRoamingButton();
+        _hasPositioned = true;
     }
 
     private static CompanionPosition? LoadSavedPosition()
