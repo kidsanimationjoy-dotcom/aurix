@@ -80,6 +80,15 @@ public partial class StreamStudioWindow : Window
             ApplyTransitionButton.IsEnabled = false;
             ApplyTransitionDurationButton.IsEnabled = false;
             TransitionStatusText.Text = "Transition details unavailable.";
+            PerfCpuText.Text = "—";
+            PerfMemoryText.Text = "—";
+            PerfFpsText.Text = "—";
+            PerfRenderTimeText.Text = "—";
+            PerfRenderDropsText.Text = "—";
+            PerfOutputDropsText.Text = "—";
+            PerfDiskText.Text = "—";
+            PerfDetailsText.Text = "Connect OBS to read performance diagnostics.";
+            PerformanceUpdatedText.Text = "Not yet measured";
             _audioInputs = Array.Empty<ObsInputInfo>();
             _sceneItems = Array.Empty<ObsSceneItem>();
             _transitions = Array.Empty<ObsTransitionInfo>();
@@ -87,6 +96,36 @@ public partial class StreamStudioWindow : Window
             StatusText.Text = "Disconnected. The OBS password was not saved.";
             SetBusy(false);
         }
+    }
+
+    private async Task RefreshPerformanceAsync()
+    {
+        try
+        {
+            var stats = await _obs.GetPerformanceStatsAsync();
+            PerfCpuText.Text = $"{stats.CpuUsagePercent:0.0}%";
+            PerfMemoryText.Text = $"{stats.MemoryUsageMb:0} MB";
+            PerfFpsText.Text = $"{stats.ActiveFps:0.0}";
+            PerfRenderTimeText.Text = $"{stats.AverageFrameRenderTimeMs:0.00} ms";
+            PerfRenderDropsText.Text = $"{stats.RenderSkippedFrames:N0} / {stats.RenderTotalFrames:N0}";
+            PerfOutputDropsText.Text = $"{stats.OutputSkippedFrames:N0} / {stats.OutputTotalFrames:N0}";
+            PerfDiskText.Text = $"{stats.AvailableDiskSpaceGb:0.0} GB";
+            PerfDetailsText.Text = "OBS performance metrics were read successfully. Skipped-frame counters are cumulative for the OBS session.";
+            PerformanceUpdatedText.Text = $"Updated {DateTime.Now:T}";
+        }
+        catch (Exception ex)
+        {
+            PerfDetailsText.Text = "OBS performance diagnostics are unavailable: " + ex.Message;
+            PerformanceUpdatedText.Text = "Refresh failed";
+        }
+    }
+
+    private async void RefreshPerformanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !_obs.IsConnected) return;
+        SetBusy(true);
+        try { await RefreshPerformanceAsync(); }
+        finally { SetBusy(false); }
     }
 
     private async void RefreshButton_Click(object sender, RoutedEventArgs e)
@@ -130,7 +169,8 @@ public partial class StreamStudioWindow : Window
         await RefreshSceneItemsAsync();
         await RefreshStudioModeAsync();
         await RefreshTransitionsAsync();
-        StatusText.Text = $"Connected to OBS. {scenes.Count} scene(s), {_audioInputs.Count} audio input(s). All displayed states were read from OBS.";
+        await RefreshPerformanceAsync();
+        StatusText.Text = $"Connected to OBS. {scenes.Count} scene(s), {_audioInputs.Count} audio input(s). Displayed states were read from OBS.";
         UpdateInteractiveControls();
     }
 
@@ -570,6 +610,7 @@ public partial class StreamStudioWindow : Window
         ApplyTransitionButton.IsEnabled = connected && _transitions.Count > 0;
         AudioVolumeSlider.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         ApplyAudioVolumeButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
+        RefreshPerformanceButton.IsEnabled = connected;
         UpdateSourceSelection();
     }
 
@@ -618,6 +659,7 @@ public partial class StreamStudioWindow : Window
             ApplyTransitionDurationButton.IsEnabled = false;
             TransitionCombo.IsEnabled = false;
             TransitionDurationSlider.IsEnabled = false;
+            RefreshPerformanceButton.IsEnabled = false;
             ToggleSourceButton.IsEnabled = false;
             TransitionButton.IsEnabled = false;
             StudioModeCheckBox.IsEnabled = false;
