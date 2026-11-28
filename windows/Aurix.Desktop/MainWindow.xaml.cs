@@ -617,7 +617,7 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
-            ShowCompanionCharacter("Speaking", "AURIX is ready for your instruction");
+            ShowCompanionCharacter("Arriving", "AURIX is ready for your instruction");
             if (_speechSynthesizer is null)
             {
                 voice.BeginCommandListeningAfterGreeting();
