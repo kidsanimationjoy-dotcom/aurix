@@ -1,10 +1,25 @@
 # AURIX Core Rebuild — Computer Copilot First
 
-Status: implementation specification; this document does not claim the features below are already implemented.
+Status: implementation in progress. The target experience below is not a claim that every capability is complete.
 
 ## Product reset
 
 The primary product is a reliable Windows computer copilot. The character, voice and animation support that experience; they are not substitutes for it. AURIX must not respond to ambient noise with canned acknowledgements, and must never claim that a task succeeded before verifying the result.
+
+## Implemented in the current rebuild branch
+
+- Hands-free activation no longer requires a clap. AURIX listens for the narrow local wake grammar and opens one-command dictation only after an accepted wake phrase.
+- Removed the repetitive “Yes, boss” wake greeting. The assistant prompt now requests a calm, confident, natural personality and follow-up context.
+- Startup selects an installed English female Windows speech voice when one is available; if none is installed, the UI reports that limitation rather than pretending the voice changed. Voice quality still requires listening tests on the target PC.
+- Replaced the flattened male PNG with an original layered female vector companion. The head, arms, legs, eyes and mouth have independent transforms; the companion is compact, enters from above, tracks the desktop pointer with its gaze and can roam with a simple walking cycle.
+- Added guarded UI Automation targeting for an exact visible window title using the `window:<title>` target. Named controls must be unique and accessible; text entry requires exact user-provided text, a non-sensitive field and approval. External-impact buttons are rejected by the AI proposal parser, destructive controls are blocked by the executor, and all approved actions are re-resolved before execution.
+
+## Current limitations that remain
+
+- AURIX still needs a configured local AI provider (OpenJarvis, Ollama with a model, or a paired Codex provider) to reason conversationally and propose AI-driven tasks. The desktop app does not ship a cloud AI model.
+- Generic window control is limited to controls exposed by Windows UI Automation. It is not yet universal screenshot understanding or unrestricted mouse/keyboard control.
+- The companion's mouth movement is a simple speech animation, not phoneme-accurate lip-sync. Pointer gaze is not semantic understanding of every object on screen.
+- Wake phrase reliability, voice quality, roaming smoothness and UI Automation compatibility still need real-device testing on the user's Windows laptop.
 
 ## Non-negotiable experience
 
