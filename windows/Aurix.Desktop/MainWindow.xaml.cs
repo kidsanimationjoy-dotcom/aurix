@@ -64,23 +64,29 @@ public partial class MainWindow : Window
                 .Where(item => item.Enabled &&
                     item.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
-            var selected = voices.FirstOrDefault(item =>
+            var femaleVoices = voices
+                .Where(item => item.VoiceInfo.Gender == VoiceGender.Female)
+                .ToArray();
+            var selected = femaleVoices.FirstOrDefault(item =>
                     item.VoiceInfo.Name.Equals(preferences.VoiceName, StringComparison.OrdinalIgnoreCase))
-                ?? voices.OrderByDescending(item => item.VoiceInfo.Gender == VoiceGender.Female)
-                    .ThenByDescending(item =>
+                ?? femaleVoices.OrderByDescending(item =>
                         item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ||
                         item.VoiceInfo.Name.Contains("Online", StringComparison.OrdinalIgnoreCase))
                     .FirstOrDefault();
-            if (selected is not null)
-                synthesizer.SelectVoice(selected.VoiceInfo.Name);
-            synthesizer.Rate = Math.Clamp(preferences.Rate, -4, 4);
+            if (selected is null)
+            {
+                synthesizer.Dispose();
+                _speechSynthesizer = null;
+                VoiceStatusText.Text = "AURIX requires an installed English female Windows voice. Install one in Windows Speech settings before enabling spoken replies.";
+                return;
+            }
+
+            synthesizer.SelectVoice(selected.VoiceInfo.Name);
+            synthesizer.Rate = Math.Clamp(preferences.Rate, -2, 2);
             synthesizer.Volume = Math.Clamp(preferences.Volume, 0, 100);
             synthesizer.SpeakCompleted += SpeechSynthesizer_SpeakCompleted;
             _speechSynthesizer = synthesizer;
-            if (selected is null)
-                VoiceStatusText.Text = "No enabled English Windows voice is installed. Open Windows speech settings and add an English voice.";
-            else
-                VoiceStatusText.Text = $"Selected voice: {selected.VoiceInfo.Name}. Preview or change it in Voice Studio.";
+            VoiceStatusText.Text = $"Female voice locked: {selected.VoiceInfo.Name}. Open Voice Studio to preview the sound.";
         }
         catch (Exception ex)
         {
