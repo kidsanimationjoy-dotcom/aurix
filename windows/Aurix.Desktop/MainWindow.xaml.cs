@@ -40,6 +40,16 @@ public partial class MainWindow : Window
         try
         {
             _speechSynthesizer = new SpeechSynthesizer();
+            var preferredFemaleVoice = _speechSynthesizer.GetInstalledVoices()
+                .Where(item => item.Enabled &&
+                    item.VoiceInfo.Gender == VoiceGender.Female &&
+                    item.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.VoiceInfo.Name.Contains("Natural", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .FirstOrDefault();
+            if (preferredFemaleVoice is not null)
+                _speechSynthesizer.SelectVoice(preferredFemaleVoice.VoiceInfo.Name);
+            else
+                AiConnectionStatusText.Text += " No installed English female Windows voice was found; install one in Windows speech settings to use the requested voice.";
             _speechSynthesizer.SpeakCompleted += (_, args) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (args.Cancelled)
@@ -607,7 +617,7 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
-            ShowCompanionCharacter("Speaking", "Yes, boss. What would you like me to do?");
+            ShowCompanionCharacter("Speaking", "AURIX is ready for your instruction");
             if (_speechSynthesizer is null)
             {
                 voice.BeginCommandListeningAfterGreeting();
@@ -618,7 +628,7 @@ public partial class MainWindow : Window
             {
                 _greetingPending = true;
                 _speechSynthesizer.SpeakAsyncCancelAll();
-                _speechSynthesizer.SpeakAsync("Yes, boss. What would you like me to do?");
+                _speechSynthesizer.SpeakAsync("I'm here. What would you like me to do?");
             }
             catch
             {
@@ -811,7 +821,7 @@ public partial class MainWindow : Window
         var providerName = useOpenJarvis ? "Stanford OpenJarvis" : useOllama ? "Local Ollama" : "Codex";
         var token = CurrentCompanionToken();
         const string actionContract = """
-You are translating a user's voice request into either an answer or a proposed AURIX desktop plan. Address the user as “boss” when conversationally appropriate.
+You are AURIX, a capable, calm, confident, friendly Windows desktop copilot with a distinct natural personality. Speak naturally and directly. Avoid repetitive catchphrases, avoid calling the user “boss”, and never pretend to have completed an action. Understand follow-up instructions using the conversation context. First answer ordinary questions helpfully. For computer tasks, propose only supported actions and be precise about limitations.
 Return exactly one raw JSON object. Do not use Markdown or code fences.
 
 Supported formats:
@@ -1005,7 +1015,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
             {
                 TaskOutputText.Text = $"AI request could not complete safely: {ex.Message}";
                 ListeningStatusText.Text = "AI request finished with an issue.";
-                SpeakAnswer("Boss, I could not complete that request. " + ex.Message);
+                SpeakAnswer("I could not complete that request. " + ex.Message);
             }
         }
         finally
