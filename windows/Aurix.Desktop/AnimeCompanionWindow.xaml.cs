@@ -29,7 +29,7 @@ public partial class AnimeCompanionWindow : Window
     public AnimeCompanionWindow()
     {
         InitializeComponent();
-        WindowState = WindowState.Maximized;
+        WindowState = WindowState.Normal;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var motion = new TransformGroup();
         motion.Children.Add(_coreRotation);
@@ -59,10 +59,10 @@ public partial class AnimeCompanionWindow : Window
         Loaded += (_, _) =>
         {
             WindowState = WindowState.Maximized;
-            Left = SystemParameters.VirtualScreenLeft;
-            Top = SystemParameters.VirtualScreenTop;
-            Width = SystemParameters.VirtualScreenWidth;
-            Height = SystemParameters.VirtualScreenHeight;
+            Left = 0;
+            Top = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = SystemParameters.PrimaryScreenHeight;
         };
         Closed += (_, _) => _animationTimer.Stop();
     }
