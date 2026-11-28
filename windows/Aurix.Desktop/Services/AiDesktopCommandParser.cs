@@ -232,9 +232,17 @@ public static class AiDesktopCommandParser
 
     private static bool ExplicitlyRequestedShortcut(string shortcut, string displayName, string userPrompt)
     {
-        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) &&
-            !ExplicitlyNamedWindowTarget(displayName, userPrompt))
+        if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ExplicitlyNamedWindowTarget(displayName, userPrompt))
+                return false;
+        }
+        else if (!GetApplicationAliases(displayName).Any(alias =>
+                     userPrompt.Contains(alias, StringComparison.OrdinalIgnoreCase)))
+        {
             return false;
+        }
+
         var normalizedPrompt = Regex.Replace(userPrompt, @"\s+", string.Empty)
             .Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
             .ToUpperInvariant();
