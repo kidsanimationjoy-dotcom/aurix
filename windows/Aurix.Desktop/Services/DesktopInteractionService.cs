@@ -349,8 +349,15 @@ public static class DesktopInteractionService
 
     private static (bool Success, string Message, TargetWindow? Window) FindTargetWindow(string appName)
     {
-        if (!ProcessNames.TryGetValue(appName, out var allowedProcesses))
+        var isExactWindow = appName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
+        var exactTitle = isExactWindow ? appName["window:".Length..].Trim() : string.Empty;
+        if (isExactWindow && exactTitle.Length == 0)
+            return (false, "AURIX needs the exact visible window title after window:.", null);
+
+        if (!isExactWindow && !ProcessNames.TryGetValue(appName, out _))
             return (false, $"“{appName}” is not in AURIX's supported application list.", null);
+
+        ProcessNames.TryGetValue(appName, out var allowedProcesses);
 
         try
         {
@@ -369,8 +376,17 @@ public static class DesktopInteractionService
 
                     using var process = Process.GetProcessById(current.ProcessId);
                     var processName = process.ProcessName;
-                    if (!allowedProcesses.Contains(processName, StringComparer.OrdinalIgnoreCase))
+                    if (isExactWindow)
+                    {
+                        if (processName.Equals("Aurix.Desktop", StringComparison.OrdinalIgnoreCase) ||
+                            !string.Equals(current.Name, exactTitle, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                    }
+                    else if (allowedProcesses is null ||
+                             !allowedProcesses.Contains(processName, StringComparer.OrdinalIgnoreCase))
+                    {
                         continue;
+                    }
 
                     matches.Add(new TargetWindow(element, current.Name ?? processName, processName, current.ProcessId));
                 }
