@@ -286,6 +286,22 @@ public static class AiDesktopCommandParser
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
+    private static bool ExplicitlyRequestedTextFile(string folder, string fileName, string content, string userPrompt)
+    {
+        var pattern = @"\bcreate\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""";
+        foreach (Match match in Regex.Matches(userPrompt, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+        {
+            if (HasNegationBeforeAction(userPrompt, match.Index))
+                continue;
+            if (!match.Groups["filename"].Value.Equals(fileName, StringComparison.OrdinalIgnoreCase) ||
+                !match.Groups["folder"].Value.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(match.Groups["content"].Value, content, StringComparison.Ordinal))
+                continue;
+            return true;
+        }
+        return false;
+    }
+
     private static DesktopTaskStep ParseStep(JsonElement item, string userPrompt)
     {
         if (item.ValueKind != JsonValueKind.Object)
@@ -351,6 +367,20 @@ public static class AiDesktopCommandParser
                     TargetApp: app.DisplayName,
                     TargetName: button);
             }
+            case "create_text_file":
+            {
+                RequireOnlyProperties(item, "kind", "folder", "filename", "content");
+                var folder = RequiredString(item, "folder", 1, 20);
+                var fileName = RequiredString(item, "filename", 1, 84);
+                var content = RequiredString(item, "content", 0, 4_000);
+                if (!DesktopFileService.IsSupportedFolder(folder) || !DesktopFileService.IsAllowedFileName(fileName))
+                    throw new InvalidOperationException("AURIX can create only simple .txt filenames in Desktop or Documents.");
+                if (!ExplicitlyRequestedTextFile(folder, fileName, content, userPrompt))
+                    throw new InvalidOperationException("AURIX refuses to create a file unless the user explicitly supplied the exact filename, folder and full contents in the latest instruction.");
+                return new DesktopTaskStep(DesktopTaskStepKind.CreateTextFile,
+                    "Create " + fileName + " in " + folder,
+                    TargetApp: folder, TargetName: fileName, InputText: content);
+            }
             case "type_text":
             {
                 RequireOnlyProperties(item, "kind", "app", "control", "text");
@@ -399,7 +429,7 @@ public static class AiDesktopCommandParser
         var text = value.GetString() ?? string.Empty;
         var hasForbiddenControl = text.Any(character =>
             char.IsControl(character) &&
-            !(name == "text" && (character == '\r' || character == '\n' || character == '\t')));
+            !((name == "text" || name == "content") && (character == '\r' || character == '\n' || character == '\t')));
         if (text.Length < minLength || text.Length > maxLength || hasForbiddenControl)
             throw new InvalidOperationException("The Codex proposal contains an invalid " + name + " field.");
         return text;
