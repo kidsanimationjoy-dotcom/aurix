@@ -174,7 +174,19 @@
               <Button x:Name="ToggleAudioMuteButton" Content="Mute selected input"
                       Click="ToggleAudioMuteButton_Click" IsEnabled="False"
                       Background="#176B9C" BorderBrush="#2B9DD9" HorizontalAlignment="Left"/>
-              <TextBlock Text="The mute action applies only to the selected OBS input. AURIX confirms the change and checks the resulting mute state."
+              <TextBlock Text="INPUT VOLUME" FontSize="10" FontWeight="Bold" Foreground="#83A7C9" Margin="0,24,0,8"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Slider x:Name="AudioVolumeSlider" Minimum="0" Maximum="2" Value="1"
+                        TickFrequency="0.05" IsSnapToTickEnabled="False" IsEnabled="False"
+                        VerticalAlignment="Center"/>
+                <TextBlock x:Name="AudioVolumeValueText" Grid.Column="1" Text="100%"
+                           Width="60" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0"/>
+              </Grid>
+              <Button x:Name="ApplyAudioVolumeButton" Content="Apply volume"
+                      Click="ApplyAudioVolumeButton_Click" IsEnabled="False"
+                      HorizontalAlignment="Left" Margin="0,12,0,0"/>
+              <TextBlock Text="AURIX displays the selected input's current OBS volume. Changes are limited to 0–200%, confirmed first and checked again after applying."
                          Foreground="#A9B9D2" FontSize="11" TextWrapping="Wrap" Margin="0,18,0,0"/>
             </StackPanel>
           </Border>
@@ -219,8 +231,30 @@
               <Button x:Name="TransitionButton" Content="Take preview to program"
                       Click="TransitionButton_Click" IsEnabled="False"
                       Background="#176A53" BorderBrush="#319C7B" HorizontalAlignment="Left"/>
-              <TextBlock Text="A transition changes what appears in the live program output. AURIX requires confirmation before taking the preview live."
-                         Foreground="#A9B9D2" FontSize="11" TextWrapping="Wrap" Margin="0,18,0,0"/>
+              <TextBlock Text="SCENE TRANSITION" FontSize="10" FontWeight="Bold"
+                         Foreground="#83A7C9" Margin="0,24,0,7"/>
+              <ComboBox x:Name="TransitionCombo" Height="36" IsEnabled="False"
+                        SelectionChanged="TransitionCombo_SelectionChanged"/>
+              <Button x:Name="ApplyTransitionButton" Content="Use selected transition"
+                      Click="ApplyTransitionButton_Click" IsEnabled="False"
+                      HorizontalAlignment="Left" Margin="0,9,0,0"/>
+              <TextBlock Text="TRANSITION DURATION" FontSize="10" FontWeight="Bold"
+                         Foreground="#83A7C9" Margin="0,20,0,7"/>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Slider x:Name="TransitionDurationSlider" Grid.Column="0" Minimum="50" Maximum="20000"
+                        Value="300" TickFrequency="50" IsSnapToTickEnabled="False"
+                        IsEnabled="False" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TransitionDurationText" Grid.Column="1" Text="300 ms"
+                           Width="70" TextAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </Grid>
+              <Button x:Name="ApplyTransitionDurationButton" Content="Apply duration"
+                      Click="ApplyTransitionDurationButton_Click" IsEnabled="False"
+                      HorizontalAlignment="Left" Margin="0,9,0,0"/>
+              <TextBlock x:Name="TransitionStatusText" Text="Transition details unavailable."
+                         Foreground="#9CB0CC" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+              <TextBlock Text="Changing transition style or duration affects future scene changes. AURIX asks first and verifies each setting in OBS."
+                         Foreground="#A9B9D2" FontSize="11" TextWrapping="Wrap" Margin="0,16,0,0"/>
             </StackPanel>
           </Border>
         </Grid>
