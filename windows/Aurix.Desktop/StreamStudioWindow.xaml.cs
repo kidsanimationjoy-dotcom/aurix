@@ -69,8 +69,10 @@ public partial class StreamStudioWindow : Window
             AudioMuteStatusText.Text = "Connect OBS and choose an audio input.";
             StudioModeStatusText.Text = "Studio Mode state unknown.";
             SourceStatusText.Text = "Connect OBS to inspect scene sources.";
+            OverlayStatusText.Text = "Connect OBS, choose a scene and enter a title.";
             SceneCombo.ItemsSource = null;
             SourceSceneCombo.ItemsSource = null;
+            OverlaySceneCombo.ItemsSource = null;
             AudioInputCombo.ItemsSource = null;
             SourceItemsList.ItemsSource = null;
             TransitionCombo.ItemsSource = null;
@@ -98,6 +100,77 @@ public partial class StreamStudioWindow : Window
         }
     }
 
+    private string SelectedOverlayTheme()
+        => (OverlayThemeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Azure";
+
+    private void UpdateOverlayPreview()
+    {
+        if (OverlayPreviewTitleText is null || OverlayPreviewSubtitleText is null)
+            return;
+        var title = OverlayTitleBox.Text.Trim();
+        var subtitle = OverlaySubtitleBox.Text.Trim();
+        OverlayPreviewTitleText.Text = title.Length == 0 ? "Your name or show title" : title;
+        OverlayPreviewSubtitleText.Text = subtitle.Length == 0 ? "Your subtitle appears here" : subtitle;
+        var theme = SelectedOverlayTheme();
+        OverlayPreviewSubtitleText.Foreground = theme switch
+        {
+            "Gold" => new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(244, 198, 106)),
+            "Graphite" => new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(184, 198, 216)),
+            _ => new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(108, 203, 255))
+        };
+        var canCreate = _obs.IsConnected && !_busy && OverlaySceneCombo.SelectedItem is string &&
+                        !string.IsNullOrWhiteSpace(title) && title.Length <= 80 && subtitle.Length <= 160;
+        CreateOverlayButton.IsEnabled = canCreate;
+    }
+
+    private void OverlayText_Changed(object sender, TextChangedEventArgs e)
+        => UpdateOverlayPreview();
+
+    private void OverlaySceneCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => UpdateOverlayPreview();
+
+    private void OverlayThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        => UpdateOverlayPreview();
+
+    private async void CreateOverlayButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || OverlaySceneCombo.SelectedItem is not string scene)
+            return;
+
+        var title = OverlayTitleBox.Text.Trim();
+        var subtitle = OverlaySubtitleBox.Text.Trim();
+        var theme = SelectedOverlayTheme();
+        if (title.Length == 0 || title.Length > 80 || subtitle.Length > 160)
+        {
+            OverlayStatusText.Text = "Enter a title (1–80 characters) and a subtitle (up to 160 characters).";
+            return;
+        }
+
+        if (!Confirm($"Create a local lower-third overlay in OBS scene “{scene}”?\n\nTitle: {title}\nSubtitle: {subtitle}\nStyle: {theme}\n\nAURIX will save a local HTML file and add it to this scene as a Browser Source."))
+            return;
+
+        await RunObsActionAsync(async () =>
+        {
+            OverlayStatusText.Text = "Generating the local overlay file…";
+            var htmlPath = StudioOverlayService.WriteLowerThird(title, subtitle, theme);
+            var sourceName = $"AURIX Lower Third {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+            OverlayStatusText.Text = "Adding the generated overlay to OBS…";
+            var createdSceneItemId = await _obs.CreateLocalBrowserSourceAsync(scene, sourceName, htmlPath);
+
+            var sceneItems = await _obs.GetSceneItemsAsync(scene);
+            var created = sceneItems.SingleOrDefault(item => item.Id == createdSceneItemId &&
+                string.Equals(item.Name, sourceName, StringComparison.Ordinal) && item.Enabled);
+            if (created is null)
+                throw new InvalidOperationException("OBS accepted the Browser Source request but AURIX could not verify the new source in the selected scene.");
+
+            _sceneItems = sceneItems;
+            if (string.Equals(SourceSceneCombo.SelectedItem as string, scene, StringComparison.Ordinal))
+                await RefreshSceneItemsAsync();
+
+            OverlayStatusText.Text = $"Overlay added and verified in “{scene}” as “{sourceName}”. Local file: {htmlPath}";
+            StatusText.Text = "OBS confirmed that the new AURIX Browser Source is present and enabled in the selected scene.";
+        }, "Lower-third overlay creation");
+    }
     private async Task RefreshPerformanceAsync()
     {
         try
@@ -155,6 +228,12 @@ public partial class StreamStudioWindow : Window
             var previousSourceScene = SourceSceneCombo.SelectedItem as string;
             SourceSceneCombo.SelectedItem =
                 scenes.FirstOrDefault(x => string.Equals(x, previousSourceScene, StringComparison.Ordinal)) ??
+                scenes.FirstOrDefault(x => string.Equals(x, current, StringComparison.Ordinal));
+
+            var previousOverlayScene = OverlaySceneCombo.SelectedItem as string;
+            OverlaySceneCombo.ItemsSource = scenes;
+            OverlaySceneCombo.SelectedItem =
+                scenes.FirstOrDefault(x => string.Equals(x, previousOverlayScene, StringComparison.Ordinal)) ??
                 scenes.FirstOrDefault(x => string.Equals(x, current, StringComparison.Ordinal));
 
             StreamStatusText.Text = stream;
@@ -611,7 +690,9 @@ public partial class StreamStudioWindow : Window
         AudioVolumeSlider.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         ApplyAudioVolumeButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         RefreshPerformanceButton.IsEnabled = connected;
+        OverlaySceneCombo.IsEnabled = connected;
         UpdateSourceSelection();
+        UpdateOverlayPreview();
     }
 
     private void UpdateInteractiveControls()
@@ -660,6 +741,8 @@ public partial class StreamStudioWindow : Window
             TransitionCombo.IsEnabled = false;
             TransitionDurationSlider.IsEnabled = false;
             RefreshPerformanceButton.IsEnabled = false;
+            CreateOverlayButton.IsEnabled = false;
+            OverlaySceneCombo.IsEnabled = false;
             ToggleSourceButton.IsEnabled = false;
             TransitionButton.IsEnabled = false;
             StudioModeCheckBox.IsEnabled = false;
