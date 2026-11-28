@@ -36,7 +36,7 @@ public partial class AnimeCompanionWindow : Window
         LeftEye.RenderTransform = _leftEyeScale;
         RightEye.RenderTransform = _rightEyeScale;
         Mouth.RenderTransform = _mouthScale;
-        RightSleeve.RenderTransformOrigin = new Point(0.08, 0.12);
+        RightSleeve.RenderTransformOrigin = new System.Windows.Point(0.08, 0.12);
         RightSleeve.RenderTransform = _rightArmGesture;
         LeftBrow.RenderTransform = _leftBrowRotation;
         RightBrow.RenderTransform = _rightBrowRotation;
