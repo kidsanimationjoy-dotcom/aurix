@@ -25,7 +25,7 @@ public partial class VoiceSettingsWindow : Window
         var preferences = SpeechVoiceSettingsStore.Load();
         _voices.Clear();
 
-        foreach (var installed in _previewSynthesizer.GetInstalledVoices().Where(item => item.Enabled))
+        foreach (var installed in _previewSynthesizer.GetInstalledVoices().Where(item => item.Enabled && item.VoiceInfo.Gender == VoiceGender.Female))
         {
             var info = installed.VoiceInfo;
             if (!info.Culture.TwoLetterISOLanguageName.Equals("en", StringComparison.OrdinalIgnoreCase))
@@ -57,10 +57,10 @@ public partial class VoiceSettingsWindow : Window
 
         VoiceCombo.SelectedValue = preferred?.VoiceName;
         VoiceDetailsText.Text = ordered.Length == 0
-            ? "No enabled English Windows speech voices were found. Install an English voice in Windows Settings → Time & language → Speech."
+            ? "No enabled English female Windows speech voices were found. Install an English female voice in Windows Settings → Time & language → Speech."
             : ordered.Any(item => item.IsNatural)
-                ? $"{ordered.Length} English voice(s) are available. Natural/online voices are listed first. Preview before saving."
-                : $"{ordered.Length} English voice(s) are available, but none is marked Natural. AURIX can use these voices, but Windows may sound synthetic until a higher-quality voice is installed.";
+                ? $"{ordered.Length} English female voice(s) are available. Natural/online voices are listed first. Preview before saving."
+                : $"{ordered.Length} English female voice(s) are available, but none is marked Natural. Preview before saving; Windows voice quality depends on the voice installed.";
 
         PreviewButton.IsEnabled = ordered.Length > 0;
         StopPreviewButton.IsEnabled = false;
@@ -82,7 +82,7 @@ public partial class VoiceSettingsWindow : Window
             PreviewButton.IsEnabled = false;
             StopPreviewButton.IsEnabled = true;
             PreviewStatusText.Text = "Playing voice preview…";
-            _previewSynthesizer.SpeakAsync("Hello. I'm AURIX. I'm ready to help you work through tasks, manage your computer, and keep things moving.");
+            _previewSynthesizer.SpeakAsync("Hello. I'm AURIX. I'm ready to help you work through tasks, manage your computer, and keep things moving. I'll explain what I'm doing clearly and tell you when something needs your approval.");
         }
         catch (Exception ex)
         {
