@@ -112,7 +112,7 @@ public partial class VoiceSettingsWindow : Window
     {
         if (VoiceCombo.SelectedValue is not string voiceName)
         {
-            MessageBox.Show(this, "Install or select an English voice before saving.", "AURIX Voice Studio",
+            System.Windows.MessageBox.Show(this, "Install or select an English voice before saving.", "AURIX Voice Studio",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -126,7 +126,7 @@ public partial class VoiceSettingsWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Could not save voice settings: " + ex.Message, "AURIX Voice Studio",
+            System.Windows.MessageBox.Show(this, "Could not save voice settings: " + ex.Message, "AURIX Voice Studio",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
