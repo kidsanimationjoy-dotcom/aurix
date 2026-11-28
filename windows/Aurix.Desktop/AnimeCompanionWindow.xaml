@@ -50,12 +50,13 @@
         </StackPanel>
 
         <Button x:Name="DragHandleButton" Grid.Column="1" Content="MOVE"
-                ToolTip="Drag AURIX to another position"
+                ToolTip="Drag AURIX with your mouse, or use the arrow keys when this control is focused"
                 PreviewMouseLeftButtonDown="DragHandleButton_PreviewMouseLeftButtonDown"
+                PreviewKeyDown="DragHandleButton_PreviewKeyDown"
                 Background="#C51B3858" Foreground="#EAF4FF"
                 BorderBrush="#5573BDEB" BorderThickness="1"
                 Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="SizeAll" Focusable="False"/>
+                Cursor="SizeAll"/>
 
         <Button x:Name="OpenControlCenterButton" Grid.Column="2" Content="OPEN"
                 ToolTip="Open the AURIX control centre"
@@ -63,7 +64,7 @@
                 Background="#C51B3858" Foreground="#EAF4FF"
                 BorderBrush="#5573BDEB" BorderThickness="1"
                 Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="Hand" Focusable="False"/>
+                Cursor="Hand"/>
 
         <Button x:Name="HideCharacterButton" Grid.Column="3" Content="HIDE"
                 ToolTip="Hide the desktop character"
@@ -71,7 +72,7 @@
                 Background="#C5482932" Foreground="#FFE8EC"
                 BorderBrush="#887B4653" BorderThickness="1"
                 Padding="6,5" Margin="3,0,0,0" FontSize="9"
-                Cursor="Hand" Focusable="False"/>
+                Cursor="Hand"/>
       </Grid>
     </Border>
   </Grid>

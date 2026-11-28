@@ -215,6 +215,40 @@ public partial class AnimeCompanionWindow : Window
         }
     }
 
+    private void DragHandleButton_PreviewKeyDown(
+        object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        const double step = 16;
+        var moved = true;
+
+        switch (e.Key)
+        {
+            case System.Windows.Input.Key.Left:
+                Left -= step;
+                break;
+            case System.Windows.Input.Key.Right:
+                Left += step;
+                break;
+            case System.Windows.Input.Key.Up:
+                Top -= step;
+                break;
+            case System.Windows.Input.Key.Down:
+                Top += step;
+                break;
+            default:
+                moved = false;
+                break;
+        }
+
+        if (!moved)
+            return;
+
+        ClampToVirtualDesktop();
+        SavePosition();
+        HintText.Text = "Position saved";
+        e.Handled = true;
+    }
+
     private void OpenControlCenterButton_Click(object sender, RoutedEventArgs e)
     {
         var controlCenter = Application.Current?.MainWindow;
