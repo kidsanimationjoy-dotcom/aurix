@@ -102,6 +102,10 @@ Check("Desktop file service limits destinations",
     DesktopFileService.IsSupportedFolder("Desktop") &&
     DesktopFileService.IsSupportedFolder("Documents") &&
     !DesktopFileService.IsSupportedFolder("Downloads"));
+Check("credential-like file names are detected",
+    DesktopFileService.IsCredentialLikeFileName("passwords.txt") &&
+    DesktopFileService.IsCredentialLikeFileName("api-token.txt") &&
+    !DesktopFileService.IsCredentialLikeFileName("meeting-notes.txt"));
 
 var fileCreateProposal = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"My project notes"}]}""",
