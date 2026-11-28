@@ -145,7 +145,7 @@ public partial class AnimeCompanionWindow : Window
 
     private void OpenControlCenterButton_Click(object sender, RoutedEventArgs e)
     {
-        var controlCenter = Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
+        var controlCenter = System.Windows.Application.Current.Windows.OfType<MainWindow>().FirstOrDefault();
         if (controlCenter is null) return;
         controlCenter.Show();
         if (controlCenter.WindowState == WindowState.Minimized)
