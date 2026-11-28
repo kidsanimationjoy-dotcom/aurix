@@ -181,6 +181,21 @@ Check("explicit local Paint button action accepted",
     paintClick.Plan?.Steps.Single().TargetApp == "Paint" &&
     paintClick.Plan.Steps[0].TargetName == "Brush");
 
+var genericWindowClick = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
+    "Click the Open button in Settings - Display");
+Check("exact visible window title enables approved UI automation",
+    genericWindowClick.Plan?.Steps.Single().TargetApp == "window:Settings - Display" &&
+    genericWindowClick.Plan.Steps[0].TargetName == "Open");
+
+var genericWindowType = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Enter a search","steps":[{"kind":"type_text","app":"window:Settings - Display","control":"Search","text":"Hello"}]}""",
+    "Type Hello into Search in Settings - Display");
+Check("exact user text can target a named non-sensitive field in another window",
+    genericWindowType.Plan?.Steps.Single().Kind == DesktopTaskStepKind.TypeText &&
+    genericWindowType.Plan.Steps[0].TargetApp == "window:Settings - Display" &&
+    genericWindowType.Plan.Steps[0].InputText == "Hello");
+
 var multilinePrompt = "Type \"Hello\nWorld\" into \"Text Editor\" in Notepad";
 var typeJson =
     """{"type":"desktop_plan","summary":"Enter supplied text","steps":[{"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello\nWorld"}]}""";
@@ -198,6 +213,12 @@ Reject("external publish button rejected",
 Reject("payment action button rejected",
     """{"type":"desktop_plan","summary":"Pay","steps":[{"kind":"click_button","app":"Notepad","button":"Pay now"}]}""",
     "Click the Pay now button in Notepad");
+Reject("external action button rejected in generic window",
+    """{"type":"desktop_plan","summary":"Send","steps":[{"kind":"click_button","app":"window:Discord - Chat","button":"Send"}]}""",
+    "Click the Send button in Discord - Chat");
+Reject("generic window title must be explicitly named",
+    """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
+    "Click the Open button in Settings");
 Reject("browser button action rejected",
     """{"type":"desktop_plan","summary":"Open a website","steps":[{"kind":"click_button","app":"Microsoft Edge","button":"Open"}]}""",
     "Click Open in Microsoft Edge");
