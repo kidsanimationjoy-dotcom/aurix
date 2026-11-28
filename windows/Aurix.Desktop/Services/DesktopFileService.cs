@@ -23,7 +23,7 @@ public static class DesktopFileService
 
     public static bool IsCredentialLikeFileName(string? fileName)
         => !string.IsNullOrWhiteSpace(fileName) &&
-           Regex.IsMatch(fileName, @"\b(password|passcode|credential|token|secret|recovery|private key)\b",
+           Regex.IsMatch(fileName, @"\b(passwords?|passcodes?|credentials?|tokens?|secrets?|recovery(?: codes?)?|private[ _-]?keys?)\b",
                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static bool IsAllowedFileName(string? fileName)
