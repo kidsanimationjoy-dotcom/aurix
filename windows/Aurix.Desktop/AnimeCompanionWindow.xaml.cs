@@ -155,7 +155,7 @@ public partial class AnimeCompanionWindow : Window
 
     private void HideCharacterButton_Click(object sender, RoutedEventArgs e) => HideCharacter();
 
-    private void Window_KeyDown(object sender, KeyEventArgs e)
+    private void Window_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
         {
