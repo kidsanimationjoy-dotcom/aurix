@@ -54,6 +54,7 @@ public partial class App : System.Windows.Application
             {
                 _aurixWindow = new MainWindow();
                 MainWindow = _aurixWindow;
+                _aurixWindow.ShowCompanionPresence();
 
                 if (!_aurixWindow.HasRequiredStartupControls(out var missingControls))
                 {
