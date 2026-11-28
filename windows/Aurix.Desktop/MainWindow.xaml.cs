@@ -59,7 +59,6 @@ public partial class MainWindow : Window
         _animeCompanion = new AnimeCompanionWindow();
         Loaded += async (_, _) =>
         {
-            ShowCompanionPresence();
             UpdateStartupButton();
             await RefreshDefenderStatusAsync();
         };
