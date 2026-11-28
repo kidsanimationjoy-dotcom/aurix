@@ -54,6 +54,17 @@ Check("spoken answer removes markdown and raw URLs",
     speakable.Contains("Ready.") && speakable.Contains("Open settings") &&
     !speakable.Contains("https://") && !speakable.Contains("**"));
 
+var overlayHtml = StudioOverlayService.RenderLowerThird(
+    "<script>alert(1)</script>", "Welcome & enjoy", "Gold");
+Check("overlay title and subtitle are HTML encoded",
+    overlayHtml.Contains("&lt;script&gt;alert(1)&lt;/script&gt;") &&
+    overlayHtml.Contains("Welcome &amp; enjoy") &&
+    !overlayHtml.Contains("<script>alert(1)</script>"));
+Check("overlay renderer uses fixed selected theme palette",
+    overlayHtml.Contains("#F4C66A") && overlayHtml.Contains("#191B24"));
+Reject("overlay renderer rejects an oversized title", () =>
+    StudioOverlayService.RenderLowerThird(new string('A', 81), "", "Azure"));
+
 
 Check("AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("AURIX", 0.65));
 Check("Hey AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("Hey AURIX", 0.65));
