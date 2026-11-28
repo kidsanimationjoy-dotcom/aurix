@@ -19,7 +19,7 @@ public static class SpeechTextFormatter
         text = Regex.Replace(text, @"(?m)^\s*\d+[.)]\s+", ". ");
         text = Regex.Replace(text, @"(?<!\*)\*\*(.*?)\*\*(?!\*)", "$1");
         text = Regex.Replace(text, @"(?<!\*)\*(.*?)\*(?!\*)", "$1");
-        text = Regex.Replace(text, "" + tick + "([^"" + tick + ""]+)"" + tick, "$1");
+        text = Regex.Replace(text, tick + "([^" + tick + "]+)" + tick, "$1");
         text = Regex.Replace(text, @"(?m)^\s*\|?[\s:|-]{3,}\|?\s*$", " ");
         text = Regex.Replace(text, @"\s+", " ").Trim();
         return text.Length > 5_000 ? text[..5_000] + ". The rest is shown on screen." : text;
