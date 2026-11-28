@@ -11,6 +11,7 @@ public sealed record ObsInputInfo(string Name, string Kind);
 public sealed record ObsSceneItem(int Id, string Name, bool Enabled);
 public sealed record ObsTransitionInfo(string Name, string Kind);
 public sealed record ObsTransitionState(string Name, int? DurationMilliseconds, bool IsConfigurable);
+public sealed record ObsPerformanceStats(double CpuUsagePercent, double MemoryUsageMb, double AvailableDiskSpaceGb, double ActiveFps, double AverageFrameRenderTimeMs, long RenderSkippedFrames, long RenderTotalFrames, long OutputSkippedFrames, long OutputTotalFrames);
 
 /// <summary>
 /// Small, local OBS WebSocket v5 client. It only exposes named OBS operations;
@@ -88,6 +89,33 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
         }
     }
 
+    public async Task<ObsPerformanceStats> GetPerformanceStatsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetStats", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        return new ObsPerformanceStats(
+            ReadNumber(data, "cpuUsage"),
+            ReadNumber(data, "memoryUsage"),
+            ReadNumber(data, "availableDiskSpace"),
+            ReadNumber(data, "activeFps"),
+            ReadNumber(data, "averageFrameRenderTime"),
+            ReadInteger(data, "renderSkippedFrames"),
+            ReadInteger(data, "renderTotalFrames"),
+            ReadInteger(data, "outputSkippedFrames"),
+            ReadInteger(data, "outputTotalFrames"));
+    }
+
+    private static double ReadNumber(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
+           value.TryGetDouble(out var number) && double.IsFinite(number)
+            ? number
+            : 0;
+
+    private static long ReadInteger(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number &&
+           value.TryGetInt64(out var number) && number >= 0
+            ? number
+            : 0;
     public async Task<IReadOnlyList<string>> GetSceneNamesAsync(CancellationToken cancellationToken = default)
     {
         using var response = await SendRequestAsync("GetSceneList", null, cancellationToken);
