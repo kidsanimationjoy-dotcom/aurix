@@ -7,7 +7,7 @@ using System.Windows.Threading;
 namespace Aurix.Desktop;
 
 /// <summary>
-/// Renders the selected character with a click-through artwork layer and a separate interactive control strip. The transparent PNG is embedded in the application package.
+/// Renders an original layered vector companion. Facial features and limbs have independent transforms; the control strip remains interactive.
 /// </summary>
 public partial class AnimeCompanionWindow : Window
 {
@@ -91,7 +91,7 @@ public partial class AnimeCompanionWindow : Window
         };
     }
 
-    /// <summary>Shows the selected character and changes his current reaction.</summary>
+    /// <summary>Shows the desktop companion and changes its current reaction.</summary>
     public void SetState(string state, string hint)
     {
         if (IsLoaded && !Dispatcher.CheckAccess())
