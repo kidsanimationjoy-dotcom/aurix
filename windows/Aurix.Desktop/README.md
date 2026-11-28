@@ -4,7 +4,7 @@ This is the native Windows desktop companion for AURIX. It is a real WPF desktop
 
 ## Desktop character preview
 
-The desktop presence is an original compact female vector companion, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
+The desktop presence is an full-screen AURIX HUD using the supplied interface artwork, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
 
 The current mouth movement is a simple speech-reactive animation, not phoneme-accurate lip-sync. Pointer following is a visual gaze cue, not semantic recognition of every object on screen. Roaming and wake animation still need smoothness testing on the target laptop.
 
