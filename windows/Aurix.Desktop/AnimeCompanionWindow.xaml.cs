@@ -17,6 +17,10 @@ public partial class AnimeCompanionWindow : Window
     private readonly ScaleTransform _rightEyeScale = new(1, 1);
     private readonly ScaleTransform _mouthScale = new(1, 1);
     private readonly RotateTransform _rightArmGesture = new();
+    private readonly RotateTransform _leftBrowRotation = new();
+    private readonly RotateTransform _rightBrowRotation = new();
+    private readonly TranslateTransform _leftIrisOffset = new();
+    private readonly TranslateTransform _rightIrisOffset = new();
     private DateTime _animationStart = DateTime.UtcNow;
     private string _state = "Idle";
 
@@ -28,6 +32,14 @@ public partial class AnimeCompanionWindow : Window
         LeftEye.RenderTransform = _leftEyeScale;
         RightEye.RenderTransform = _rightEyeScale;
         Mouth.RenderTransform = _mouthScale;
+        RightSleeve.RenderTransformOrigin = new Point(0.08, 0.12);
+        RightSleeve.RenderTransform = _rightArmGesture;
+        LeftBrow.RenderTransform = _leftBrowRotation;
+        RightBrow.RenderTransform = _rightBrowRotation;
+        LeftIris.RenderTransform = _leftIrisOffset;
+        RightIris.RenderTransform = _rightIrisOffset;
+        LeftPupil.RenderTransform = new TranslateTransform();
+        RightPupil.RenderTransform = new TranslateTransform();
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -78,9 +90,11 @@ public partial class AnimeCompanionWindow : Window
         var phase = elapsed * Math.PI * 2;
         var isSpeaking = _state.Equals("Speaking", StringComparison.OrdinalIgnoreCase);
         var isThinking = _state.Equals("Thinking", StringComparison.OrdinalIgnoreCase);
+        var isListening = _state.Equals("Listening", StringComparison.OrdinalIgnoreCase);
         var isSuccess = _state.Equals("Success", StringComparison.OrdinalIgnoreCase);
         var isConcerned = _state.Equals("Concerned", StringComparison.OrdinalIgnoreCase)
-            || _state.Equals("Error", StringComparison.OrdinalIgnoreCase);
+            || _state.Equals("Error", StringComparison.OrdinalIgnoreCase)
+            || _state.Equals("Confused", StringComparison.OrdinalIgnoreCase);
 
         // Gentle breathing and floating keep the character alive while idle.
         var breathe = Math.Sin(phase * 0.52);
@@ -94,6 +108,23 @@ public partial class AnimeCompanionWindow : Window
             : 1.0;
         _leftEyeScale.ScaleY = blink;
         _rightEyeScale.ScaleY = blink;
+
+        // Small gaze shifts and brow poses give listening, planning and error
+        // states distinct reactions without introducing a random idle twitch.
+        var gazeX = isListening ? 0.9 : isThinking ? -0.7 : isSpeaking ? Math.Sin(phase * 0.45) * 0.7 : 0;
+        var gazeY = isThinking ? -1.0 : isConcerned ? 0.6 : 0;
+        _leftIrisOffset.X = gazeX;
+        _rightIrisOffset.X = gazeX;
+        _leftIrisOffset.Y = gazeY;
+        _rightIrisOffset.Y = gazeY;
+        var browTilt = isConcerned ? 10 : isThinking ? -6 : isSuccess ? -5 : 0;
+        _leftBrowRotation.Angle = browTilt;
+        _rightBrowRotation.Angle = -browTilt;
+        _rightArmGesture.Angle = isSpeaking
+            ? Math.Sin(phase * 1.4) * 5
+            : isSuccess ? -12 + Math.Sin(phase * 2.0) * 5
+            : isThinking ? Math.Sin(phase * 0.6) * 1.5
+            : 0;
 
         // Speaking is coupled to the existing speech lifecycle. This is a
         // speaking-mouth animation, not yet phoneme/viseme-level lip sync.
