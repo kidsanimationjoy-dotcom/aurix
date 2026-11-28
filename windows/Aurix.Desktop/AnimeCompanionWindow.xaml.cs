@@ -105,12 +105,14 @@ public partial class AnimeCompanionWindow : Window
         HintText.Text = string.IsNullOrWhiteSpace(hint) ? "Ready when you are" : hint;
         _animationStart = DateTime.UtcNow;
 
-        if (!IsVisible)
+        var isArrival = _state.Equals("Arriving", StringComparison.OrdinalIgnoreCase);
+        if (!IsVisible || isArrival)
         {
             PositionCharacter();
             _entryTargetTop = Top;
             Top = SystemParameters.WorkArea.Top - Height - 12;
-            Show();
+            if (!IsVisible)
+                Show();
             _entryStartedAt = DateTime.UtcNow;
             _isEntering = true;
         }
@@ -428,6 +430,7 @@ public partial class AnimeCompanionWindow : Window
         var elapsed = (DateTime.UtcNow - _animationStart).TotalSeconds;
         var phase = elapsed * Math.PI * 2;
         var isSpeaking = _state.Equals("Speaking", StringComparison.OrdinalIgnoreCase);
+        var isArriving = _state.Equals("Arriving", StringComparison.OrdinalIgnoreCase);
         var isThinking = _state.Equals("Thinking", StringComparison.OrdinalIgnoreCase);
         var isListening = _state.Equals("Listening", StringComparison.OrdinalIgnoreCase);
         var isSuccess = _state.Equals("Success", StringComparison.OrdinalIgnoreCase);
@@ -484,6 +487,7 @@ public partial class AnimeCompanionWindow : Window
             : isListening ? 0.23
             : isConcerned ? 0.12
             : isSuccess ? 0.34
+            : isArriving ? 0.38
             : 0.19;
 
         if (isSuccess)
