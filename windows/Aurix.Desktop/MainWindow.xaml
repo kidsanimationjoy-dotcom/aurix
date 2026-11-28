@@ -128,7 +128,7 @@
                            Padding="10,7" Background="#0A1728" Foreground="#F1F7FF"
                            BorderBrush="#34516F" BorderThickness="1"
                            ToolTip="Pairing token printed by the local AURIX companion"/>
-              <TextBlock Text="Recognised speech is sent as text to your selected local AI provider; microphone audio stays on this PC. OpenJarvis is primary; Ollama is a direct local model option and automatic fallback, with Codex available when paired. AURIX validates every proposed action and asks before running it. Button actions are limited to Notepad, Paint and Calculator; text entry is limited to Notepad."
+              <TextBlock Text="Recognised speech is sent as text to your selected local AI provider; microphone audio stays on this PC. OpenJarvis is primary; Ollama is a direct local model option and automatic fallback, with Codex available when paired. AURIX can use named controls in supported apps or an exact visible window title. It previews actions, asks before changes, and blocks sensitive fields and high-impact buttons."
                          Foreground="#839BB9" FontSize="10" TextWrapping="Wrap" Margin="0,0,12,5"/>
               <TextBlock x:Name="AiConnectionStatusText"
                          Text="Primary: Stanford OpenJarvis. Local Ollama is the no-key fallback; Codex is available when the AURIX companion is paired."
