@@ -109,6 +109,31 @@ var fileCreateProposal = AiDesktopCommandParser.Parse(
 Check("AI-proposed text-file creation accepted only for the exact request",
     fileCreateProposal.Plan?.Steps.Single().Kind == DesktopTaskStepKind.CreateTextFile &&
     fileCreateProposal.Plan.Steps[0].InputText == "My project notes");
+
+var listTextFilesPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"List text files","steps":[{"kind":"list_text_files","folder":"Documents"}]}""",
+    "List text files in Documents");
+Check("explicit Documents text-file listing accepted",
+    listTextFilesPlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ListTextFiles &&
+    listTextFilesPlan.Plan.Steps[0].TargetApp == "Documents");
+
+var readTextFilePlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Read notes","steps":[{"kind":"read_text_file","folder":"Documents","filename":"notes.txt"}]}""",
+    "Read \"notes.txt\" in Documents");
+Check("exact .txt file read from a named safe folder accepted",
+    readTextFilePlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ReadTextFile &&
+    readTextFilePlan.Plan.Steps[0].TargetName == "notes.txt" &&
+    readTextFilePlan.Plan.Steps[0].TargetApp == "Documents");
+
+Reject("text-file read requires exact folder",
+    """{"type":"desktop_plan","summary":"Read notes","steps":[{"kind":"read_text_file","folder":"Documents","filename":"notes.txt"}]}""",
+    "Read \"notes.txt\"");
+Reject("credential-like filename cannot be read",
+    """{"type":"desktop_plan","summary":"Read password","steps":[{"kind":"read_text_file","folder":"Documents","filename":"passwords.txt"}]}""",
+    "Read \"passwords.txt\" in Documents");
+Reject("text-file listing cannot target an arbitrary folder",
+    """{"type":"desktop_plan","summary":"List files","steps":[{"kind":"list_text_files","folder":"Downloads"}]}""",
+    "List text files in Downloads");
 Reject("AI cannot invent the content of a new file",
     """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"Invented notes"}]}""",
     @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
