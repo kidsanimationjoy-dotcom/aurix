@@ -91,6 +91,16 @@ public static class DesktopTaskRunner
                         hasFailure |= !type.Success;
                         break;
 
+                    case DesktopTaskStepKind.CreateTextFile:
+                        progress?.Invoke($"Preparing a new text file in {step.TargetApp}…");
+                        var file = DesktopFileService.CreateTextFile(
+                            step.TargetApp ?? string.Empty, step.TargetName ?? string.Empty,
+                            step.InputText ?? string.Empty, requestApproval, cancellationToken);
+                        output.Add(file.Message);
+                        stepSucceeded = file.Success;
+                        hasFailure |= !file.Success;
+                        break;
+
                     case DesktopTaskStepKind.LaunchApplication:
                         cancellationToken.ThrowIfCancellationRequested();
                         if (string.IsNullOrWhiteSpace(step.Executable))
