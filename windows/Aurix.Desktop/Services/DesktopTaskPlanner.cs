@@ -10,6 +10,7 @@ public enum DesktopTaskStepKind
     InspectControls,
     ClickButton,
     ActivateControl,
+    PressShortcut,
     TypeText,
     CreateTextFile
 }
