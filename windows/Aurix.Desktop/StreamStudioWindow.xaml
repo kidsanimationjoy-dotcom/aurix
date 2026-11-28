@@ -259,6 +259,70 @@
           </Border>
         </Grid>
       </TabItem>
+      <TabItem Header="OVERLAYS">
+        <Grid Margin="18">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.05*"/>
+            <ColumnDefinition Width="1.2*"/>
+          </Grid.ColumnDefinitions>
+          <Border Background="#0E1D30" BorderBrush="#253F5B" BorderThickness="1"
+                  CornerRadius="12" Padding="17" Margin="0,0,8,0">
+            <StackPanel>
+              <TextBlock Text="LOWER-THIRD BUILDER" FontSize="11" FontWeight="Bold" Foreground="#83A7C9"/>
+              <TextBlock Text="Create a branded name/title overlay for your OBS scene."
+                         Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,14"/>
+              <TextBlock Text="TARGET OBS SCENE" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+              <ComboBox x:Name="OverlaySceneCombo" Height="36" Margin="0,5,0,12"
+                        IsEnabled="False" SelectionChanged="OverlaySceneCombo_SelectionChanged"/>
+              <TextBlock Text="TITLE / NAME" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+              <TextBox x:Name="OverlayTitleBox" MaxLength="80" TextChanged="OverlayText_Changed"
+                       ToolTip="Main heading, up to 80 characters."/>
+              <TextBlock Text="SUBTITLE (OPTIONAL)" FontSize="10" FontWeight="Bold" Foreground="#83A7C9" Margin="0,7,0,0"/>
+              <TextBox x:Name="OverlaySubtitleBox" MaxLength="160" TextChanged="OverlayText_Changed"
+                       ToolTip="Supporting line, up to 160 characters."/>
+              <TextBlock Text="STYLE" FontSize="10" FontWeight="Bold" Foreground="#83A7C9" Margin="0,7,0,5"/>
+              <ComboBox x:Name="OverlayThemeCombo" Height="36" SelectedIndex="0"
+                        SelectionChanged="OverlayThemeCombo_SelectionChanged">
+                <ComboBoxItem Content="Azure"/>
+                <ComboBoxItem Content="Gold"/>
+                <ComboBoxItem Content="Graphite"/>
+              </ComboBox>
+              <Button x:Name="CreateOverlayButton" Content="Add lower-third to OBS scene"
+                      Click="CreateOverlayButton_Click" IsEnabled="False"
+                      Background="#176A53" BorderBrush="#319C7B" Margin="0,18,0,0"/>
+              <TextBlock x:Name="OverlayStatusText" Text="Connect OBS, choose a scene and enter a title."
+                         Foreground="#9CB0CC" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Background="#0A1A2B" BorderBrush="#294867" BorderThickness="1"
+                  CornerRadius="12" Padding="20" Margin="8,0,0,0">
+            <StackPanel>
+              <TextBlock Text="LIVE PREVIEW · TEXT AND STYLE" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+              <Border Background="#101E2E" CornerRadius="12" Padding="18" Margin="0,14,0,0"
+                      Height="220" VerticalAlignment="Top">
+                <Grid>
+                  <Border Background="#172D45" CornerRadius="8" Padding="14"
+                          VerticalAlignment="Bottom" HorizontalAlignment="Left" Width="360"
+                          BorderBrush="#42617F" BorderThickness="1">
+                    <StackPanel>
+                      <TextBlock x:Name="OverlayPreviewTitleText" Text="Your name or show title"
+                                 FontSize="22" FontWeight="Bold" Foreground="#F1F8FF"
+                                 TextWrapping="Wrap"/>
+                      <TextBlock x:Name="OverlayPreviewSubtitleText" Text="Your subtitle appears here"
+                                 FontSize="14" Foreground="#6CCBFF" Margin="0,5,0,0"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </Border>
+              <TextBlock Text="This creates a local HTML overlay file in your AURIX Studio folder and adds it to the selected OBS scene as a Browser Source. Your text is escaped before it is written into HTML."
+                         Foreground="#A9B9D2" FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0"/>
+              <TextBlock Text="Only generated local overlay files inside AURIX's own overlay folder can be added through this action. AURIX will verify that OBS reports the new source in the selected scene."
+                         Foreground="#A9B9D2" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </TabItem>
       <TabItem Header="PERFORMANCE">
         <Grid Margin="18">
           <Grid.RowDefinitions>
