@@ -89,7 +89,7 @@ public sealed class HandsFreeVoiceService : IDisposable
                 engine.Dispose();
                 _engine = null;
                 _wakeGrammar = null;
-_state = ListeningState.Stopped;
+                _state = ListeningState.Stopped;
                 throw;
             }
         }
@@ -188,7 +188,7 @@ _state = ListeningState.Stopped;
                     // Pause recognition while AURIX speaks its greeting. The
                     // microphone is not in dictation mode until that greeting ends.
                     _state = ListeningState.WaitingForGreeting;
-                    status = "AURIX heard you. What would you like me to do, boss?";
+                    status = "AURIX is ready for your instruction.";
                     wakePhraseAccepted = true;
                 }
                 else if (_state == ListeningState.ListeningForCommand)
@@ -197,7 +197,7 @@ _state = ListeningState.Stopped;
                     if (recognitionResult is not null && recognitionResult.Confidence >= 0.30)
                         command = recognitionResult.Text?.Trim();
 
-                    // Return to the clap-gated wake grammar immediately after one command.
+                    // Return to the narrow wake grammar immediately after one command.
                     _engine.UnloadAllGrammars();
                     if (_wakeGrammar is null)
                         throw new InvalidOperationException("The AURIX wake phrase grammar is unavailable.");
