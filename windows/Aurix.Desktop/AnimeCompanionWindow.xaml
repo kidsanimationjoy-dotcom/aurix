@@ -1,11 +1,11 @@
 <Window x:Class="Aurix.Desktop.AnimeCompanionWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="270" Height="740" WindowStyle="None" AllowsTransparency="True"
+        Width="494" Height="736" WindowStyle="None" AllowsTransparency="True"
         Background="Transparent" ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" ResizeMode="NoResize" IsHitTestVisible="False">
   <Grid ClipToBounds="False" Background="Transparent">
-    <Ellipse x:Name="Aura" Width="205" Height="590" Opacity="0.19"
+    <Ellipse x:Name="Aura" Width="400" Height="700" Opacity="0.19"
              HorizontalAlignment="Center" VerticalAlignment="Center">
       <Ellipse.Fill>
         <RadialGradientBrush>
@@ -17,7 +17,7 @@
       <Ellipse.Effect><BlurEffect Radius="34"/></Ellipse.Effect>
     </Ellipse>
 
-    <Image x:Name="CharacterImage" Width="238" Height="693"
+    <Image x:Name="CharacterImage" Width="462" Height="693"
            HorizontalAlignment="Center" VerticalAlignment="Top"
            Stretch="Uniform" RenderTransformOrigin="0.5,0.88"
            SnapsToDevicePixels="True"/>
