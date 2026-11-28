@@ -2,6 +2,12 @@
 
 This is the native Windows desktop companion for AURIX. It is a real WPF desktop process with a system-tray entry point, not a hosted website.
 
+## Desktop character preview
+
+The active desktop presence is an original full-body male anime character rendered by the native WPF overlay. It remains visible in idle mode and reacts to listening, thinking and speaking states with breathing/floating motion, blinking, gaze and brow changes, a small gesture and a speaking-mouth animation.
+
+This is the first character-runtime preview. The art is currently vector-drawn in WPF; phoneme-level lip-sync, a professionally rigged character, user dragging/roaming, multi-monitor positioning and live device testing are still pending. The mouth movement follows the speaking state and is not a claim of accurate audio lip-sync.
+
 ## Stream Studio (OBS integration preview)
 
 The desktop shell includes **Stream Studio**, an initial local OBS Studio integration.
@@ -30,11 +36,11 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 
 1. Enable **hands-free** once in the AURIX window.
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
-3. AURIX displays its compact, Siri-inspired multicolour liquid-light orb at the centre of the primary display and says, **“Yes, boss. What would you like me to do?”**
+3. AURIX displays its full-body male anime character near the lower-right of the primary display and says, **“Yes, boss. What would you like me to do?”**
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
-5. After one command, AURIX returns to wake-only mode; the orb stays hidden while idle.
+5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
 
-You do not need to reopen the window or press a microphone button for each task. Closing the window hides it to the tray; it does not stop an enabled wake-word listener. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process and releases the microphone.
+You do not need to reopen the control-centre window or press a microphone button for each task. Closing the main window hides the control centre to the tray; the desktop character and an enabled wake-word listener remain active. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process, hides the character and releases the microphone.
 
 Hands-free opt-in is saved for the current Windows user. If you also press **Enable start with Windows**, AURIX registers itself to launch hidden in the tray at sign-in and restores hands-free mode if it was enabled. Pausing hands-free turns off the saved preference, so the next sign-in will not reactivate the microphone until you enable it again.
 
