@@ -252,6 +252,113 @@ public static class DesktopInteractionService
         }
     }
 
+    public static DesktopUiActionResult ActivateControl(
+        string appName, string controlName, Func<string, bool>? requestApproval, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(controlName) || controlName.Length > 120)
+            return new(false, "Name one exact control to activate.");
+        if (SensitiveField.IsMatch(controlName))
+            return new(false, "AURIX will not activate a control whose name suggests a password, PIN, payment code, token or secret.");
+
+        var targetResult = FindTargetWindow(appName);
+        if (!targetResult.Success || targetResult.Window is null)
+            return new(false, targetResult.Message);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var matches = FindNamedActivatableControls(targetResult.Window.Element, controlName, cancellationToken);
+            if (matches.Count == 0)
+                return new(false, $"No supported visible control named “{controlName}” was found in {targetResult.Window.Title}.");
+            if (matches.Count > 1)
+                return new(false, $"More than one activatable control named “{controlName}” exists in {targetResult.Window.Title}. AURIX will not guess which one to use.");
+
+            var control = matches[0];
+            var controlType = control.Current.ControlType;
+            var controlTypeName = controlType.ProgrammaticName.Replace("ControlType.", string.Empty);
+            if (DestructiveButton.IsMatch(control.Current.Name) || ExternalImpactButton.IsMatch(control.Current.Name))
+                return new(false, $"AURIX blocked “{control.Current.Name}” because it may be destructive or affect another person or service.");
+
+            var prompt = $"Approve this AURIX control action?\n\nApplication: {targetResult.Window.ProcessName}\nWindow: {targetResult.Window.Title}\nControl: {control.Current.Name} ({controlTypeName})\n\nAURIX will use the control's exposed Windows accessibility action. It will not send, publish, purchase, delete or submit anything.";
+            if (requestApproval is null || !requestApproval(prompt))
+                return new(false, $"Activation of “{controlName}” was cancelled.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var refreshedTarget = FindTargetWindow(appName);
+            if (!refreshedTarget.Success || refreshedTarget.Window is null ||
+                refreshedTarget.Window.ProcessId != targetResult.Window.ProcessId ||
+                !string.Equals(refreshedTarget.Window.Title, targetResult.Window.Title, StringComparison.Ordinal))
+                return new(false, "The approved target window changed before AURIX could activate the control. No action was taken.");
+
+            var refreshedMatches = FindNamedActivatableControls(refreshedTarget.Window.Element, controlName, cancellationToken);
+            if (refreshedMatches.Count != 1)
+                return new(false, "The approved control is no longer a unique visible target. No action was taken.");
+
+            var refreshedControl = refreshedMatches[0];
+            if (DestructiveButton.IsMatch(refreshedControl.Current.Name) || ExternalImpactButton.IsMatch(refreshedControl.Current.Name))
+                return new(false, "The refreshed control is blocked by AURIX's action policy. No action was taken.");
+
+            if (refreshedControl.Current.ControlType == ControlType.CheckBox)
+            {
+                if (!refreshedControl.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle) || toggle is not TogglePattern togglePattern)
+                    return new(false, "The checkbox does not expose a supported toggle action. No action was taken.");
+                togglePattern.Toggle();
+            }
+            else if (refreshedControl.Current.ControlType == ControlType.TabItem ||
+                     refreshedControl.Current.ControlType == ControlType.ListItem ||
+                     refreshedControl.Current.ControlType == ControlType.RadioButton)
+            {
+                if (!refreshedControl.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selection) || selection is not SelectionItemPattern selectionPattern)
+                    return new(false, "The control does not expose a supported selection action. No action was taken.");
+                selectionPattern.Select();
+            }
+            else
+            {
+                if (!refreshedControl.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) || invoke is not InvokePattern invokePattern)
+                    return new(false, "The control does not expose a supported invoke action. No action was taken.");
+                invokePattern.Invoke();
+            }
+
+            return new(true, $"Windows accepted the approved {controlTypeName} action for “{controlName}” in {refreshedTarget.Window.Title}. Check the application to confirm its resulting state.");
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (ElementNotAvailableException)
+        {
+            return new(false, $"The “{controlName}” control or its window changed before AURIX could activate it.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new(false, $"AURIX could not safely activate “{controlName}”: {ex.Message}");
+        }
+    }
+
+    private static List<AutomationElement> FindNamedActivatableControls(
+        AutomationElement window, string requestedName, CancellationToken cancellationToken)
+    {
+        var elements = window.FindAll(TreeScope.Descendants, Condition.TrueCondition);
+        var matches = new List<AutomationElement>();
+        for (var index = 0; index < elements.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var element = elements[index];
+                var current = element.Current;
+                if (!current.IsControlElement || !current.IsEnabled || current.IsOffscreen || current.IsPassword ||
+                    !string.Equals(current.Name?.Trim(), requestedName.Trim(), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var type = current.ControlType;
+                if (type == ControlType.Button || type == ControlType.MenuItem || type == ControlType.Hyperlink ||
+                    type == ControlType.TabItem || type == ControlType.ListItem || type == ControlType.CheckBox ||
+                    type == ControlType.RadioButton)
+                    matches.Add(element);
+            }
+            catch (ElementNotAvailableException) { }
+            catch (InvalidOperationException) { }
+        }
+        return matches;
+    }
+
     public static DesktopUiActionResult TypeText(
         string appName,
         string controlName,
