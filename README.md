@@ -59,7 +59,7 @@ A model product is not automatically an embeddable API. Subscription sign-in is 
 
 ## Current verified baseline
 
-The existing Windows companion is a bounded WPF desktop assistant with tray controls, opt-in local wake listening, a limited application launcher, read-only window/control inspection, approval-gated UI Automation and a local task audit log. It also contains an OBS Stream Studio integration. It does **not** yet have the full anime character body, personality-driven animation, general-purpose Windows control or complete screen-awareness experience described in the new production specification.
+The existing Windows companion retains its bounded WPF task engine, tray controls, opt-in local wake listening, limited application launcher, read-only window/control inspection, approval-gated UI Automation and local task audit log. PR #67 adds the first active anime-character runtime: a full-body, vector-drawn male WPF character in a transparent, non-activating desktop overlay, with idle floating/breathing, blinking, a thinking glow and speaking-state mouth movement. The former orb is no longer the active character surface. This is an initial vector renderer, not yet a professionally rigged character, true phoneme-level lip-sync, roaming/dragging, multi-monitor-aware placement or general-purpose Windows control.
 
 The latest previously documented Windows preview is described in [launch readiness](docs/LAUNCH_READINESS.md). Its unsigned preview artifact is not a trusted signed release; do not disable SmartScreen or Microsoft Defender to run it. Each new release must be built from the exact reviewed commit and manually tested on Windows hardware.
 
