@@ -1,6 +1,5 @@
 using System.IO;
 using System.Reflection;
-using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -9,14 +8,11 @@ using System.Windows.Threading;
 namespace Aurix.Desktop;
 
 /// <summary>
-/// Renders the character design selected by the AURIX user. The original
-/// transparent PNG is embedded in ordered text segments so it ships with the
-/// application and does not need a network download.
+/// Renders the character design selected by the AURIX user. The selected transparent PNG is embedded as a binary assembly resource so it ships with the application and does not need a network download.
 /// </summary>
 public partial class AnimeCompanionWindow : Window
 {
-    private const int CharacterArtworkSegmentCount = 13;
-    private const double CharacterArtworkAspectRatio = 300d / 873d;
+    private const double CharacterArtworkAspectRatio = 2d / 3d;
 
     private readonly DispatcherTimer _animationTimer;
     private readonly TranslateTransform _floatTransform = new();
@@ -86,51 +82,34 @@ public partial class AnimeCompanionWindow : Window
     private static BitmapImage LoadCharacterArtwork()
     {
         var assembly = Assembly.GetExecutingAssembly();
-        var segmentNames = assembly.GetManifestResourceNames()
-            .Where(name =>
-                name.Contains(".Assets.CharacterData.part-", StringComparison.Ordinal) &&
-                name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(name => name, StringComparer.Ordinal)
-            .ToArray();
+        var resourceName = assembly.GetManifestResourceNames()
+            .SingleOrDefault(name => name.EndsWith(
+                ".Assets.aurix-character.png",
+                StringComparison.OrdinalIgnoreCase));
 
-        if (segmentNames.Length != CharacterArtworkSegmentCount)
+        if (resourceName is null)
         {
             throw new InvalidOperationException(
-                $"AURIX character artwork is incomplete. Expected {CharacterArtworkSegmentCount} embedded segments, found {segmentNames.Length}.");
+                "The selected AURIX character image is missing from the application package.");
         }
 
-        var encodedImage = new StringBuilder();
-        foreach (var resourceName in segmentNames)
-        {
-            using var stream = assembly.GetManifestResourceStream(resourceName)
-                ?? throw new InvalidOperationException($"Missing embedded character artwork segment: {resourceName}");
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            encodedImage.Append(reader.ReadToEnd().Trim());
-        }
-
-        byte[] imageBytes;
-        try
-        {
-            imageBytes = Convert.FromBase64String(encodedImage.ToString());
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidOperationException("The embedded AURIX character artwork data is invalid.", ex);
-        }
-
-        if (imageBytes.Length < 8 ||
-            imageBytes[0] != 0x89 || imageBytes[1] != 0x50 ||
-            imageBytes[2] != 0x4E || imageBytes[3] != 0x47)
-        {
-            throw new InvalidOperationException("The embedded AURIX character artwork is not a valid PNG image.");
-        }
+        using var imageStream = assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException(
+                "The selected AURIX character image could not be opened from the application package.");
 
         var image = new BitmapImage();
-        using var imageStream = new MemoryStream(imageBytes, writable: false);
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad;
+        image.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
         image.StreamSource = imageStream;
         image.EndInit();
+
+        if (image.PixelWidth < 1 || image.PixelHeight < 1)
+        {
+            throw new InvalidOperationException(
+                "The selected AURIX character image decoded with invalid dimensions.");
+        }
+
         image.Freeze();
         return image;
     }
