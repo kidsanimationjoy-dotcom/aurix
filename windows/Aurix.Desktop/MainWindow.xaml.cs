@@ -57,9 +57,9 @@ public partial class MainWindow : Window
         }
         catch { _speechSynthesizer = null; }
         _animeCompanion = new AnimeCompanionWindow();
-        _animeCompanion.SetState("Idle", "Ready when you are");
         Loaded += async (_, _) =>
         {
+            ShowCompanionPresence();
             UpdateStartupButton();
             await RefreshDefenderStatusAsync();
         };
@@ -194,6 +194,12 @@ public partial class MainWindow : Window
             if (resumeHandsFree)
                 StartHandsFreeListening(savePreference: false);
         }
+    }
+
+    public void ShowCompanionPresence()
+    {
+        _animeCompanion ??= new AnimeCompanionWindow();
+        _animeCompanion.SetState("Idle", "Ready when you are");
     }
 
     private void ShowCompanionCharacter(string state, string hint)
