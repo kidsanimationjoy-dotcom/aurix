@@ -22,7 +22,7 @@ public static class StudioOverlayService
 
         var safeTitle = WebUtility.HtmlEncode(title.Trim());
         var safeSubtitle = WebUtility.HtmlEncode(subtitle.Trim());
-        return $$\"\"\"
+        return $$"""
 <!doctype html>
 <html lang="en">
 <head>
@@ -31,7 +31,7 @@ public static class StudioOverlayService
   <style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:Segoe UI,Arial,sans-serif}
     .lower-third{position:absolute;left:5.5%;bottom:9%;display:flex;align-items:stretch;gap:0;max-width:84%;
-      color:{{palette.Text}};background:rgba(9,18,31,.90);border:1px solid rgba(255,255,255,.13);
+      color:{{palette.Text}};background:{{palette.Base}};border:1px solid rgba(255,255,255,.13);
       border-radius:12px;box-shadow:0 12px 35px rgba(0,0,0,.25);padding:0 34px 0 0;overflow:hidden}
     .accent{width:9px;background:{{palette.Accent}};margin-right:25px}
     .copy{padding:18px 0 18px 0}
@@ -48,7 +48,7 @@ public static class StudioOverlayService
   </section>
 </body>
 </html>
-\"\"\";
+""";
     }
 
     public static string WriteLowerThird(string title, string subtitle, string theme)
