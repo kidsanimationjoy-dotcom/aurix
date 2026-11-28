@@ -1,30 +1,29 @@
+using System.IO;
+using System.Reflection;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace Aurix.Desktop;
 
 /// <summary>
-/// Lightweight, original WPF anime companion renderer. The character is drawn
-/// from native vector shapes so the desktop experience works without a model
-/// download or a third-party avatar runtime.
+/// Renders the character design selected by the AURIX user. The original
+/// transparent PNG is embedded in ordered text segments so it ships with the
+/// application and does not need a network download.
 /// </summary>
 public partial class AnimeCompanionWindow : Window
 {
+    private const int CharacterArtworkSegmentCount = 13;
+    private const double CharacterArtworkAspectRatio = 300d / 873d;
+
     private readonly DispatcherTimer _animationTimer;
     private readonly TranslateTransform _floatTransform = new();
-    private readonly ScaleTransform _leftEyeScale = new(1, 1);
-    private readonly ScaleTransform _rightEyeScale = new(1, 1);
-    private readonly ScaleTransform _mouthScale = new(1, 1);
-    private readonly RotateTransform _rightArmGesture = new();
-    private readonly RotateTransform _leftBrowRotation = new();
-    private readonly RotateTransform _rightBrowRotation = new();
-    private readonly TranslateTransform _leftIrisOffset = new();
-    private readonly TranslateTransform _rightIrisOffset = new();
-    private readonly TranslateTransform _leftPupilOffset = new();
-    private readonly TranslateTransform _rightPupilOffset = new();
-    private readonly TranslateTransform _leftGlintOffset = new();
-    private readonly TranslateTransform _rightGlintOffset = new();
+    private readonly ScaleTransform _breathTransform = new(1, 1);
+    private readonly RotateTransform _swayTransform = new();
+    private readonly TransformGroup _characterTransforms = new();
+
     private DateTime _animationStart = DateTime.UtcNow;
     private string _state = "Idle";
 
@@ -32,20 +31,11 @@ public partial class AnimeCompanionWindow : Window
     {
         InitializeComponent();
 
-        CharacterRoot.RenderTransform = _floatTransform;
-        LeftEye.RenderTransform = _leftEyeScale;
-        RightEye.RenderTransform = _rightEyeScale;
-        Mouth.RenderTransform = _mouthScale;
-        RightSleeve.RenderTransformOrigin = new System.Windows.Point(0.08, 0.12);
-        RightSleeve.RenderTransform = _rightArmGesture;
-        LeftBrow.RenderTransform = _leftBrowRotation;
-        RightBrow.RenderTransform = _rightBrowRotation;
-        LeftIris.RenderTransform = _leftIrisOffset;
-        RightIris.RenderTransform = _rightIrisOffset;
-        LeftPupil.RenderTransform = _leftPupilOffset;
-        RightPupil.RenderTransform = _rightPupilOffset;
-        LeftEyeGlint.RenderTransform = _leftGlintOffset;
-        RightEyeGlint.RenderTransform = _rightGlintOffset;
+        CharacterImage.Source = LoadCharacterArtwork();
+        _characterTransforms.Children.Add(_swayTransform);
+        _characterTransforms.Children.Add(_breathTransform);
+        _characterTransforms.Children.Add(_floatTransform);
+        CharacterImage.RenderTransform = _characterTransforms;
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -56,9 +46,15 @@ public partial class AnimeCompanionWindow : Window
         Closed += (_, _) => _animationTimer.Stop();
     }
 
-    /// <summary>Moves AURIX into a visible interaction or idle state.</summary>
+    /// <summary>Shows the selected character and changes his current reaction.</summary>
     public void SetState(string state, string hint)
     {
+        if (IsLoaded && !Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => SetState(state, hint)));
+            return;
+        }
+
         _state = string.IsNullOrWhiteSpace(state) ? "Idle" : state.Trim();
         HintText.Text = string.IsNullOrWhiteSpace(hint) ? "Ready when you are" : hint;
         _animationStart = DateTime.UtcNow;
@@ -73,21 +69,86 @@ public partial class AnimeCompanionWindow : Window
             _animationTimer.Start();
     }
 
-    /// <summary>Hides the character when the desktop companion is being shut down.</summary>
+    /// <summary>Stops animation and hides the desktop character.</summary>
     public void HideCharacter()
     {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(HideCharacter));
+            return;
+        }
+
         _animationTimer.Stop();
         if (IsVisible)
             Hide();
     }
 
+    private static BitmapImage LoadCharacterArtwork()
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        var segmentNames = assembly.GetManifestResourceNames()
+            .Where(name =>
+                name.Contains(".Assets.CharacterData.part-", StringComparison.Ordinal) &&
+                name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        if (segmentNames.Length != CharacterArtworkSegmentCount)
+        {
+            throw new InvalidOperationException(
+                $"AURIX character artwork is incomplete. Expected {CharacterArtworkSegmentCount} embedded segments, found {segmentNames.Length}.");
+        }
+
+        var encodedImage = new StringBuilder();
+        foreach (var resourceName in segmentNames)
+        {
+            using var stream = assembly.GetManifestResourceStream(resourceName)
+                ?? throw new InvalidOperationException($"Missing embedded character artwork segment: {resourceName}");
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            encodedImage.Append(reader.ReadToEnd().Trim());
+        }
+
+        byte[] imageBytes;
+        try
+        {
+            imageBytes = Convert.FromBase64String(encodedImage.ToString());
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidOperationException("The embedded AURIX character artwork data is invalid.", ex);
+        }
+
+        if (imageBytes.Length < 8 ||
+            imageBytes[0] != 0x89 || imageBytes[1] != 0x50 ||
+            imageBytes[2] != 0x4E || imageBytes[3] != 0x47)
+        {
+            throw new InvalidOperationException("The embedded AURIX character artwork is not a valid PNG image.");
+        }
+
+        var image = new BitmapImage();
+        using var imageStream = new MemoryStream(imageBytes, writable: false);
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = imageStream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
     private void PositionCharacter()
     {
-        // Place the character near the lower-right edge instead of over the
-        // centre of the screen. The overlay is click-through and never activates.
         var workArea = SystemParameters.WorkArea;
+
+        // Scale the same full-body art for shorter displays while retaining its
+        // proportions. Keep the whole character and footer inside the work area.
+        var imageHeight = Math.Min(693, Math.Max(300, workArea.Height * 0.78));
+        CharacterImage.Height = imageHeight;
+        CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
+        Height = imageHeight + 43;
+        Width = Math.Max(210, CharacterImage.Width + 32);
+
         Left = Math.Max(workArea.Left, workArea.Right - Width - 18);
-        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 24);
+        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 16);
     }
 
     private void AnimateCharacter(object? sender, EventArgs e)
@@ -98,73 +159,40 @@ public partial class AnimeCompanionWindow : Window
         var isThinking = _state.Equals("Thinking", StringComparison.OrdinalIgnoreCase);
         var isListening = _state.Equals("Listening", StringComparison.OrdinalIgnoreCase);
         var isSuccess = _state.Equals("Success", StringComparison.OrdinalIgnoreCase);
-        var isConcerned = _state.Equals("Concerned", StringComparison.OrdinalIgnoreCase)
-            || _state.Equals("Error", StringComparison.OrdinalIgnoreCase)
-            || _state.Equals("Confused", StringComparison.OrdinalIgnoreCase);
+        var isConcerned =
+            _state.Equals("Concerned", StringComparison.OrdinalIgnoreCase) ||
+            _state.Equals("Error", StringComparison.OrdinalIgnoreCase) ||
+            _state.Equals("Confused", StringComparison.OrdinalIgnoreCase);
 
-        // Gentle breathing and floating keep the character alive while idle.
-        var breathe = Math.Sin(phase * 0.52);
-        _floatTransform.Y = Math.Sin(phase * 0.28) * 2.6 + breathe * 0.7;
-        _floatTransform.X = isThinking ? Math.Sin(phase * 0.35) * 1.2 : 0;
+        // The supplied illustration is a single, flattened pose. These are
+        // whole-body movements, not independently rigged facial animation.
+        var breathing = Math.Sin(phase * 0.48);
+        var floatAmplitude = isThinking ? 4.2 : isListening ? 2.8 : 2.2;
+        _floatTransform.Y = Math.Sin(phase * 0.30) * floatAmplitude + breathing * 1.1;
+        _floatTransform.X = isThinking ? Math.Sin(phase * 0.34) * 2.2 : 0;
 
-        // Blink approximately every few seconds, with a short smooth closure.
-        var blinkCycle = elapsed % 4.6;
-        var blink = blinkCycle > 4.38
-            ? Math.Max(0.08, 1.0 - ((blinkCycle - 4.38) / 0.16))
-            : 1.0;
-        _leftEyeScale.ScaleY = blink;
-        _rightEyeScale.ScaleY = blink;
+        var breathScale = 1.0 + breathing * (isThinking ? 0.0038 : 0.0024);
+        _breathTransform.ScaleX = breathScale;
+        _breathTransform.ScaleY = 1.0 + breathing * 0.004;
 
-        // Small gaze shifts and brow poses give listening, planning and error
-        // states distinct reactions without introducing a random idle twitch.
-        var gazeX = isListening ? 0.9 : isThinking ? -0.7 : isSpeaking ? Math.Sin(phase * 0.45) * 0.7 : 0;
-        var gazeY = isThinking ? -1.0 : isConcerned ? 0.6 : 0;
-        _leftIrisOffset.X = gazeX;
-        _rightIrisOffset.X = gazeX;
-        _leftIrisOffset.Y = gazeY;
-        _rightIrisOffset.Y = gazeY;
-        _leftPupilOffset.X = gazeX;
-        _rightPupilOffset.X = gazeX;
-        _leftPupilOffset.Y = gazeY;
-        _rightPupilOffset.Y = gazeY;
-        _leftGlintOffset.X = gazeX;
-        _rightGlintOffset.X = gazeX;
-        _leftGlintOffset.Y = gazeY;
-        _rightGlintOffset.Y = gazeY;
+        var swayAmount = isSpeaking ? 1.0 : isThinking ? 0.65 : 0.3;
+        _swayTransform.Angle = Math.Sin(phase * (isSpeaking ? 1.0 : 0.43)) * swayAmount;
 
-        // Hide the iris details during the brief closure so blinking reads as
-        // one coordinated eye movement rather than floating pupils.
-        var eyeDetailOpacity = blink < 0.4 ? 0.12 : 1.0;
-        LeftIris.Opacity = eyeDetailOpacity;
-        RightIris.Opacity = eyeDetailOpacity;
-        LeftPupil.Opacity = eyeDetailOpacity;
-        RightPupil.Opacity = eyeDetailOpacity;
-        LeftEyeGlint.Opacity = eyeDetailOpacity;
-        RightEyeGlint.Opacity = eyeDetailOpacity;
-        var browTilt = isConcerned ? 10 : isThinking ? -6 : isSuccess ? -5 : 0;
-        _leftBrowRotation.Angle = browTilt;
-        _rightBrowRotation.Angle = -browTilt;
-        _rightArmGesture.Angle = isSpeaking
-            ? Math.Sin(phase * 1.4) * 5
-            : isSuccess ? -12 + Math.Sin(phase * 2.0) * 5
-            : isThinking ? Math.Sin(phase * 0.6) * 1.5
-            : 0;
-
-        // Speaking is coupled to the existing speech lifecycle. This is a
-        // speaking-mouth animation, not yet phoneme/viseme-level lip sync.
-        var mouthOpen = isSpeaking
-            ? 1.0 + Math.Abs(Math.Sin(phase * 2.7)) * 2.8
-            : isThinking ? 0.65 : isConcerned ? 0.75 : 1.0;
-        _mouthScale.ScaleY = mouthOpen;
-        _mouthScale.ScaleX = isSpeaking ? 1.0 + Math.Abs(Math.Sin(phase * 1.8)) * 0.22 : 1.0;
-
+        // Reactions are conveyed through the character's movement and aura.
+        // Mouth motion is deliberately not advertised as phoneme-level lip-sync.
         Aura.Opacity = isThinking
-            ? 0.28 + (Math.Sin(phase * 1.4) + 1) * 0.09
-            : isSuccess ? 0.34 : 0.20;
+            ? 0.26 + (Math.Sin(phase * 1.25) + 1) * 0.075
+            : isSpeaking ? 0.30 + Math.Abs(Math.Sin(phase * 1.5)) * 0.06
+            : isListening ? 0.23
+            : isConcerned ? 0.12
+            : isSuccess ? 0.34
+            : 0.19;
 
-        // The design stays composed while listening and uses a subtle celebratory
-        // bounce only after the task engine reports a successful result.
         if (isSuccess)
-            _floatTransform.Y -= Math.Abs(Math.Sin(phase * 2.0)) * 3.0;
+            _floatTransform.Y -= Math.Abs(Math.Sin(phase * 1.7)) * 5.0;
+        else if (isSpeaking)
+            _floatTransform.Y -= Math.Abs(Math.Sin(phase * 1.15)) * 1.8;
+        else if (isConcerned)
+            _swayTransform.Angle *= 0.35;
     }
 }
