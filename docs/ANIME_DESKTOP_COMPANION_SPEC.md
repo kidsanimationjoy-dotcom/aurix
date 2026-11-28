@@ -231,24 +231,24 @@ Acceptance: a test matrix covers supported apps and file workflows; all sensitiv
 
 Acceptance: build, tests, security review, asset provenance, manual Windows test report and release artifact all refer to the same commit.
 
-## Current code snapshot — PR #67
+## Current code snapshot — user-selected full-body character
 
-The production branch now contains the first WPF character renderer in `windows/Aurix.Desktop/AnimeCompanionWindow.xaml` and its code-behind. It is an original vector-drawn male anime character, rendered by the Windows app without downloading a model or depending on a paid avatar runtime.
+The Windows app now embeds the user-selected full-body male AURIX artwork as a transparent PNG, split into ordered text resources under `windows/Aurix.Desktop/Assets/CharacterData/` and decoded locally at startup. No remote image fetch or paid avatar runtime is required.
 
-Implemented in this milestone:
-- Transparent, topmost, non-activating desktop overlay, positioned near the lower-right work-area edge.
-- A full-body anime-style male character with dark futuristic clothing and blue/cyan accents.
-- Persistent idle presence, gentle floating/breathing, periodic blinking, thinking glow changes and a speaking-mouth animation.
-- Integration with the existing listening, thinking and speech lifecycle; returning to idle after interactions.
-- The previous orb window remains in the project as a fallback but is no longer the active character surface.
+Implemented:
+- Transparent, topmost, non-activating WPF desktop overlay positioned within the current work area.
+- The selected dark techwear character with navy/cyan/white accents and full-body stance.
+- Overlay scaling that preserves the original 300:873 image aspect ratio on shorter screens.
+- Whole-body floating, gentle breathing, sway, small speaking/success bounce and state-based aura changes.
+- Integration with the existing listening, thinking and speaking lifecycle.
+- Startup validation checks that the actual embedded PNG decodes successfully.
 
-Not yet implemented:
-- A layered, professionally illustrated or rigged character asset.
-- Phoneme/viseme-driven lip-sync; the current mouth motion follows the speaking state only.
-- Full expression/gesture library, user dragging, bounded roaming, edge docking and multi-monitor placement.
-- Real-device visual, microphone, performance and DPI validation.
+Honest limitations:
+- The character art is a single flattened pose, not separate animation layers.
+- There is no independent blinking, eye gaze, facial-expression control, articulated limb gesture or phoneme/viseme lip-sync.
+- Dragging, bounded roaming, screen-edge docking, multi-monitor placement and live user-device testing remain outstanding.
 
-This is a real code milestone, not a release claim. The Windows CI build and tests must pass, and manual Windows testing remains required before it can be called ready.
+The next character-art milestone is a properly layered/rigged asset that preserves this approved design while exposing face, hair, mouth, arms and body parts to the animation system.
 
 ## 11. Definition of done
 
