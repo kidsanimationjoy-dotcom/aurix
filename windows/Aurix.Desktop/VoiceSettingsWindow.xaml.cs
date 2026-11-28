@@ -40,8 +40,8 @@ public partial class VoiceSettingsWindow : Window
         }
 
         var ordered = _voices
-            .OrderByDescending(item => item.IsNatural)
-            .ThenByDescending(item => item.Gender.Equals("Female", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(item => item.Gender.Equals("Female", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(item => item.IsNatural)
             .ThenBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
