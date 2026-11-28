@@ -98,6 +98,9 @@
           <Button x:Name="TestMicrophoneButton" Content="Test microphone (local)" Click="TestMicrophoneButton_Click"
                   Background="#244C5A" BorderBrush="#4389A4" Padding="12,9" Margin="0,0,8,0"
                   ToolTip="Runs a short microphone and speech test. Audio is processed locally and is not saved."/>
+          <Button x:Name="ShowCharacterButton" Content="Show character" Click="ShowCharacterButton_Click"
+                  Background="#173A55" BorderBrush="#3D789B" Padding="12,9" Margin="0,0,8,0"
+                  ToolTip="Show the AURIX desktop character again."/>
           <TextBlock x:Name="ListeningStatusText" Text="Hands-free is off. The microphone is not in use."
                      Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap"
                      VerticalAlignment="Center" Margin="8,0,0,0"/>

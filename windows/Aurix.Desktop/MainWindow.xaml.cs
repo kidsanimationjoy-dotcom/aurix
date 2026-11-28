@@ -81,6 +81,7 @@ public partial class MainWindow : Window
             (nameof(HandsFreeButton), HandsFreeButton),
             (nameof(VoiceDiagnosticsButton), VoiceDiagnosticsButton),
             (nameof(TestMicrophoneButton), TestMicrophoneButton),
+            (nameof(ShowCharacterButton), ShowCharacterButton),
             (nameof(ListeningStatusText), ListeningStatusText),
             (nameof(AiProviderCombo), AiProviderCombo),
             (nameof(StartOpenJarvisButton), StartOpenJarvisButton),
@@ -103,7 +104,8 @@ public partial class MainWindow : Window
             (nameof(TaskOutputText), TaskOutputText),
             (nameof(StartupButton), StartupButton),
             (nameof(StreamStudioButton), StreamStudioButton),
-            (nameof(_animeCompanion), _animeCompanion)
+            (nameof(_animeCompanion), _animeCompanion),
+            ("Companion interaction controls", _animeCompanion?.HasRequiredInteractionControls == true ? _animeCompanion : null)
         };
 
         var missing = required
@@ -201,6 +203,9 @@ public partial class MainWindow : Window
         _animeCompanion ??= new AnimeCompanionWindow();
         _animeCompanion.SetState("Idle", "Ready when you are");
     }
+
+    private void ShowCharacterButton_Click(object sender, RoutedEventArgs e)
+        => ShowCompanionPresence();
 
     private void ShowCompanionCharacter(string state, string hint)
     {

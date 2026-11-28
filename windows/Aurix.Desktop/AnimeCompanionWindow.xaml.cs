@@ -1,5 +1,6 @@
 using System.IO;
 using System.Reflection;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -22,6 +23,18 @@ public partial class AnimeCompanionWindow : Window
 
     private DateTime _animationStart = DateTime.UtcNow;
     private string _state = "Idle";
+
+    public sealed record CompanionPosition(double Left, double Top);
+
+    private static string PositionFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AURIX", "companion-position.json");
+
+    public bool HasRequiredInteractionControls =>
+        CharacterImage?.Source is not null &&
+        DragHandleButton is not null &&
+        OpenControlCenterButton is not null &&
+        HideCharacterButton is not null;
 
     public AnimeCompanionWindow()
     {
@@ -118,17 +131,108 @@ public partial class AnimeCompanionWindow : Window
     {
         var workArea = SystemParameters.WorkArea;
 
-        // Scale the selected full-body art for shorter displays while retaining its
-        // proportions. Keep the whole character and footer inside the work area.
+        // Keep the artwork readable on shorter displays and reserve a separate
+        // row for the controls instead of covering the character's lower body.
         var imageHeight = Math.Min(432, Math.Max(240, workArea.Height * 0.55));
         CharacterImage.Height = imageHeight;
         CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
-        Height = imageHeight + 43;
-        Width = Math.Max(210, CharacterImage.Width + 32);
+        Height = imageHeight + 74;
+        Width = Math.Max(280, CharacterImage.Width + 32);
 
-        Left = Math.Max(workArea.Left, workArea.Right - Width - 18);
-        Top = Math.Max(workArea.Top, workArea.Bottom - Height - 16);
+        var saved = LoadSavedPosition();
+        Left = saved?.Left ?? Math.Max(workArea.Left, workArea.Right - Width - 18);
+        Top = saved?.Top ?? Math.Max(workArea.Top, workArea.Bottom - Height - 16);
+        ClampToVirtualDesktop();
     }
+
+    private static CompanionPosition? LoadSavedPosition()
+    {
+        try
+        {
+            if (!File.Exists(PositionFilePath))
+                return null;
+
+            var saved = JsonSerializer.Deserialize<CompanionPosition>(
+                File.ReadAllText(PositionFilePath));
+
+            return saved is not null &&
+                   double.IsFinite(saved.Left) &&
+                   double.IsFinite(saved.Top)
+                ? saved
+                : null;
+        }
+        catch
+        {
+            // A corrupt or inaccessible preference must never prevent AURIX
+            // from starting; the default position is used instead.
+            return null;
+        }
+    }
+
+    private void ClampToVirtualDesktop()
+    {
+        var left = SystemParameters.VirtualScreenLeft;
+        var top = SystemParameters.VirtualScreenTop;
+        var width = Math.Max(1, SystemParameters.VirtualScreenWidth);
+        var height = Math.Max(1, SystemParameters.VirtualScreenHeight);
+
+        Left = Math.Clamp(Left, left, Math.Max(left, left + width - Width));
+        Top = Math.Clamp(Top, top, Math.Max(top, top + height - Height));
+    }
+
+    private void SavePosition()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(PositionFilePath)
+                ?? throw new InvalidOperationException("AURIX settings folder is unavailable.");
+            Directory.CreateDirectory(directory);
+
+            var temporaryPath = PositionFilePath + ".tmp";
+            var content = JsonSerializer.Serialize(new CompanionPosition(Left, Top));
+            File.WriteAllText(temporaryPath, content);
+            File.Move(temporaryPath, PositionFilePath, overwrite: true);
+        }
+        catch
+        {
+            HintText.Text = "Moved, but the position could not be saved";
+        }
+    }
+
+    private void DragHandleButton_PreviewMouseLeftButtonDown(
+        object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        try
+        {
+            DragMove();
+            ClampToVirtualDesktop();
+            SavePosition();
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore a cancelled drag; the companion remains usable.
+        }
+    }
+
+    private void OpenControlCenterButton_Click(object sender, RoutedEventArgs e)
+    {
+        var controlCenter = Application.Current?.MainWindow;
+        if (controlCenter is null || ReferenceEquals(controlCenter, this))
+            return;
+
+        if (!controlCenter.IsVisible)
+            controlCenter.Show();
+
+        if (controlCenter.WindowState == WindowState.Minimized)
+            controlCenter.WindowState = WindowState.Normal;
+
+        controlCenter.Activate();
+        controlCenter.Focus();
+    }
+
+    private void HideCharacterButton_Click(object sender, RoutedEventArgs e)
+        => HideCharacter();
 
     private void AnimateCharacter(object? sender, EventArgs e)
     {

@@ -1,6 +1,6 @@
 # AURIX Anime Desktop Companion — Core Production Specification
 
-Status: **active implementation target; not yet shipped**
+Status: **Windows desktop preview implemented; full expressive companion remains in progress**
 
 This specification resets the Windows companion's product priority. AURIX is a male anime-style desktop AI companion with a distinctive body, expressive animation, a cool and consistent personality, natural voice interaction, and permission-based Windows computer control. OBS and creator integrations are optional modules, not the product's centre.
 
@@ -13,6 +13,12 @@ The experience has two connected surfaces:
 - **AURIX workspace:** a full control centre for conversations, task plans, approvals, screen context, connected tools, settings and execution history.
 
 The overlay and workspace share one character state, conversation state and task state.
+
+## Current desktop preview milestone
+
+The Windows preview now embeds the selected transparent male character in the application package. The character responds to idle, listening, thinking, speaking, success and concern states with whole-body movement and aura changes. The desktop overlay now provides a small control strip to move the character, open the AURIX workspace, or hide him. Position is saved locally in the current Windows account and clamped to the virtual desktop bounds; the main workspace includes a Show character control to restore him.
+
+This is still a preview, not the complete character experience. The current artwork is a single flattened image, so it does not yet support independently rigged facial expressions, blink animation, phoneme-level lip-sync, articulated gestures, autonomous roaming or advanced multi-monitor docking. The interaction strip is intentionally separate from the character artwork so ordinary clicks on the artwork remain pass-through.
 
 ## 2. Character identity and art direction
 
