@@ -9,6 +9,8 @@ namespace Aurix.Desktop.Services;
 
 public sealed record ObsInputInfo(string Name, string Kind);
 public sealed record ObsSceneItem(int Id, string Name, bool Enabled);
+public sealed record ObsTransitionInfo(string Name, string Kind);
+public sealed record ObsTransitionState(string Name, int? DurationMilliseconds, bool IsConfigurable);
 
 /// <summary>
 /// Small, local OBS WebSocket v5 client. It only exposes named OBS operations;
@@ -174,6 +176,29 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
         using var _ = await SendRequestAsync("SetInputMute", new { inputName, inputMuted = muted }, cancellationToken);
     }
 
+    public async Task<double> GetInputVolumeAsync(string inputName, CancellationToken cancellationToken = default)
+    {
+        ValidateInputName(inputName);
+        using var response = await SendRequestAsync("GetInputVolume", new { inputName }, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        if (!data.TryGetProperty("inputVolumeMul", out var value) ||
+            value.ValueKind != JsonValueKind.Number ||
+            !value.TryGetDouble(out var volume) ||
+            !double.IsFinite(volume))
+            throw new InvalidOperationException("OBS did not return a valid audio input volume.");
+        return volume;
+    }
+
+    public async Task SetInputVolumeAsync(string inputName, double volumeMultiplier, CancellationToken cancellationToken = default)
+    {
+        ValidateInputName(inputName);
+        // AURIX deliberately exposes a conservative 0.0–2.0 multiplier range.
+        if (!double.IsFinite(volumeMultiplier) || volumeMultiplier is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(volumeMultiplier), "Choose an audio multiplier between 0.0 and 2.0.");
+        using var _ = await SendRequestAsync("SetInputVolume",
+            new { inputName, inputVolumeMul = volumeMultiplier }, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ObsSceneItem>> GetSceneItemsAsync(string sceneName, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256)
@@ -219,6 +244,54 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
     public async Task SetStudioModeEnabledAsync(bool enabled, CancellationToken cancellationToken = default)
     {
         using var _ = await SendRequestAsync("SetStudioModeEnabled", new { studioModeEnabled = enabled }, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ObsTransitionInfo>> GetSceneTransitionsAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetSceneTransitionList", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var transitions = new List<ObsTransitionInfo>();
+        if (data.TryGetProperty("transitions", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var transition in list.EnumerateArray())
+            {
+                var name = TryReadString(transition, "transitionName");
+                var kind = TryReadString(transition, "transitionKind");
+                if (!string.IsNullOrWhiteSpace(name))
+                    transitions.Add(new ObsTransitionInfo(name, kind));
+            }
+        }
+        return transitions.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public async Task<ObsTransitionState> GetCurrentSceneTransitionAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetCurrentSceneTransition", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var name = TryReadString(data, "transitionName");
+        var configurable = data.TryGetProperty("transitionConfigurable", out var configurableValue) &&
+                           configurableValue.ValueKind == JsonValueKind.True;
+        int? duration = data.TryGetProperty("transitionDuration", out var durationValue) &&
+                        durationValue.ValueKind == JsonValueKind.Number &&
+                        durationValue.TryGetInt32(out var parsedDuration)
+            ? parsedDuration
+            : null;
+        return new ObsTransitionState(name, duration, configurable);
+    }
+
+    public async Task SetCurrentSceneTransitionAsync(string transitionName, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(transitionName) || transitionName.Length > 256)
+            throw new ArgumentException("Choose a valid OBS transition.", nameof(transitionName));
+        using var _ = await SendRequestAsync("SetCurrentSceneTransition", new { transitionName }, cancellationToken);
+    }
+
+    public async Task SetCurrentSceneTransitionDurationAsync(int durationMilliseconds, CancellationToken cancellationToken = default)
+    {
+        if (durationMilliseconds is < 50 or > 20_000)
+            throw new ArgumentOutOfRangeException(nameof(durationMilliseconds), "OBS transition duration must be between 50 and 20,000 milliseconds.");
+        using var _ = await SendRequestAsync("SetCurrentSceneTransitionDuration",
+            new { transitionDuration = durationMilliseconds }, cancellationToken);
     }
 
     public async Task TriggerStudioModeTransitionAsync(CancellationToken cancellationToken = default)
