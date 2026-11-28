@@ -15,6 +15,9 @@ public static class AiDesktopCommandParser
     private static readonly Regex ExternalImpactButton = new(
         @"\b(send|submit|publish|post|share|pay|purchase|buy|transfer|checkout|order|subscribe|confirm)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex DestructiveButton = new(
+        @"\b(delete|remove|erase|format|wipe|uninstall|factory reset|reset device|disable protection)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static AiDesktopInterpretation Parse(string response, string userPrompt)
     {
