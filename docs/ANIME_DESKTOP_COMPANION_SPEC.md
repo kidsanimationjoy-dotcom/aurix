@@ -20,7 +20,7 @@ The Windows preview embeds the selected transparent male character in the applic
 
 The local task runner can also create a new UTF-8 .txt file in the user's Desktop or Documents folder after showing the exact destination and contents for approval. It rejects arbitrary paths and unsafe filenames, never overwrites an existing file, and excludes file contents from the local audit log.
 
-This is still a preview, not the complete character experience. The current artwork is a single flattened image, so it does not yet support independently rigged facial expressions, blink animation, phoneme-level lip-sync, articulated gestures, autonomous roaming or advanced multi-monitor docking. The interaction strip is intentionally separate from the character artwork so ordinary clicks on the artwork remain pass-through.
+This remains a preview, not the complete character experience. The artwork is still a single flattened image, so independently rigged facial expressions, blinking, phoneme-level lip-sync and articulated gestures are not implemented. Roaming currently uses four waypoints within the primary display's Windows work area; it is not yet window-aware and does not yet understand multi-monitor topology. Computer work remains limited to the documented action allowlist and explicit approvals, not unrestricted control of every app. The interaction strip remains separate from the click-through character artwork.
 
 ## 2. Character identity and art direction
 
