@@ -12,6 +12,7 @@ public partial class StreamStudioWindow : Window
     private IReadOnlyList<ObsInputInfo> _audioInputs = Array.Empty<ObsInputInfo>();
     private IReadOnlyList<ObsSceneItem> _sceneItems = Array.Empty<ObsSceneItem>();
     private IReadOnlyList<ObsTransitionInfo> _transitions = Array.Empty<ObsTransitionInfo>();
+    private bool _transitionConfigurable;
 
     public StreamStudioWindow()
     {
@@ -82,6 +83,7 @@ public partial class StreamStudioWindow : Window
             _audioInputs = Array.Empty<ObsInputInfo>();
             _sceneItems = Array.Empty<ObsSceneItem>();
             _transitions = Array.Empty<ObsTransitionInfo>();
+            _transitionConfigurable = false;
             StatusText.Text = "Disconnected. The OBS password was not saved.";
             SetBusy(false);
         }
@@ -462,6 +464,7 @@ public partial class StreamStudioWindow : Window
         }
         finally { _refreshingControls = false; }
 
+        _transitionConfigurable = current.IsConfigurable;
         TransitionStatusText.Text = string.IsNullOrWhiteSpace(current.Name)
             ? "OBS did not return a current transition."
             : current.IsConfigurable
@@ -474,7 +477,7 @@ public partial class StreamStudioWindow : Window
         ApplyTransitionDurationButton.IsEnabled = !_busy && current.IsConfigurable;
     }
 
-    private async void TransitionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void TransitionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_busy || _refreshingControls || TransitionCombo.SelectedItem is not ObsTransitionInfo)
             return;
@@ -590,7 +593,8 @@ public partial class StreamStudioWindow : Window
         ApplyTransitionButton.IsEnabled = connected && _transitions.Count > 0;
         AudioVolumeSlider.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         ApplyAudioVolumeButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
-        ApplyTransitionDurationButton.IsEnabled = connected && TransitionDurationSlider.IsEnabled;
+        TransitionDurationSlider.IsEnabled = connected && _transitionConfigurable;
+        ApplyTransitionDurationButton.IsEnabled = connected && _transitionConfigurable;
         ToggleAudioMuteButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
         UpdateSourceSelection();
     }
@@ -613,6 +617,7 @@ public partial class StreamStudioWindow : Window
             ApplyTransitionButton.IsEnabled = false;
             ApplyTransitionDurationButton.IsEnabled = false;
             TransitionCombo.IsEnabled = false;
+            TransitionDurationSlider.IsEnabled = false;
             ToggleSourceButton.IsEnabled = false;
             TransitionButton.IsEnabled = false;
             StudioModeCheckBox.IsEnabled = false;
