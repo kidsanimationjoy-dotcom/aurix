@@ -718,7 +718,9 @@ public partial class StreamStudioWindow : Window
         TransitionDurationSlider.IsEnabled = connected && _transitionConfigurable;
         ApplyTransitionDurationButton.IsEnabled = connected && _transitionConfigurable;
         ToggleAudioMuteButton.IsEnabled = connected && AudioInputCombo.SelectedItem is ObsInputInfo;
+        OverlaySceneCombo.IsEnabled = connected;
         UpdateSourceSelection();
+        UpdateOverlayPreview();
     }
 
     private void SetBusy(bool busy)
