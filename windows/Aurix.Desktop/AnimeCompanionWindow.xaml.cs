@@ -1,9 +1,7 @@
 using System.IO;
-using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace Aurix.Desktop;
@@ -13,13 +11,19 @@ namespace Aurix.Desktop;
 /// </summary>
 public partial class AnimeCompanionWindow : Window
 {
-    private const double CharacterArtworkAspectRatio = 2d / 3d;
-
     private readonly DispatcherTimer _animationTimer;
     private readonly DispatcherTimer _roamingTimer;
     private readonly TranslateTransform _floatTransform = new();
     private readonly ScaleTransform _breathTransform = new(1, 1);
     private readonly RotateTransform _swayTransform = new();
+    private readonly RotateTransform _headTransform = new();
+    private readonly RotateTransform _leftArmTransform = new();
+    private readonly RotateTransform _rightArmTransform = new();
+    private readonly RotateTransform _leftLegTransform = new();
+    private readonly RotateTransform _rightLegTransform = new();
+    private readonly ScaleTransform _leftEyeTransform = new(1, 1);
+    private readonly ScaleTransform _rightEyeTransform = new(1, 1);
+    private readonly ScaleTransform _mouthTransform = new(1, 1);
     private readonly TransformGroup _characterTransforms = new();
 
     private DateTime _animationStart = DateTime.UtcNow;
@@ -40,7 +44,7 @@ public partial class AnimeCompanionWindow : Window
         "AURIX", "companion-position.json");
 
     public bool HasRequiredInteractionControls =>
-        CharacterImage?.Source is not null &&
+        CharacterRig is not null && CharacterRig.Children.Count > 0 &&
         DragHandleButton is not null &&
         OpenControlCenterButton is not null &&
         HideCharacterButton is not null &&
@@ -50,11 +54,18 @@ public partial class AnimeCompanionWindow : Window
     {
         InitializeComponent();
 
-        CharacterImage.Source = LoadCharacterArtwork();
         _characterTransforms.Children.Add(_swayTransform);
         _characterTransforms.Children.Add(_breathTransform);
         _characterTransforms.Children.Add(_floatTransform);
-        CharacterImage.RenderTransform = _characterTransforms;
+        CharacterRig.RenderTransform = _characterTransforms;
+        HeadRig.RenderTransform = _headTransform;
+        ArmLeftRig.RenderTransform = _leftArmTransform;
+        ArmRightRig.RenderTransform = _rightArmTransform;
+        LegLeftRig.RenderTransform = _leftLegTransform;
+        LegRightRig.RenderTransform = _rightLegTransform;
+        EyeLeft.RenderTransform = _leftEyeTransform;
+        EyeRight.RenderTransform = _rightEyeTransform;
+        Mouth.RenderTransform = _mouthTransform;
 
         _animationTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
@@ -128,52 +139,17 @@ public partial class AnimeCompanionWindow : Window
             Hide();
     }
 
-    private static BitmapImage LoadCharacterArtwork()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        var resourceName = assembly.GetManifestResourceNames()
-            .SingleOrDefault(name => name.EndsWith(
-                ".Assets.aurix-character.png",
-                StringComparison.OrdinalIgnoreCase));
-
-        if (resourceName is null)
-        {
-            throw new InvalidOperationException(
-                "The selected AURIX character image is missing from the application package.");
-        }
-
-        using var imageStream = assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException(
-                "The selected AURIX character image could not be opened from the application package.");
-
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-        image.StreamSource = imageStream;
-        image.EndInit();
-
-        if (image.PixelWidth < 1 || image.PixelHeight < 1)
-        {
-            throw new InvalidOperationException(
-                "The selected AURIX character image decoded with invalid dimensions.");
-        }
-
-        image.Freeze();
-        return image;
-    }
-
     private void PositionCharacter()
     {
         var workArea = SystemParameters.WorkArea;
 
         // Keep the artwork readable on shorter displays and reserve a separate
         // row for the controls instead of covering the character's lower body.
-        var imageHeight = Math.Min(160, Math.Max(120, workArea.Height * 0.20));
-        CharacterImage.Height = imageHeight;
-        CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
-        Height = imageHeight + 74;
-        Width = Math.Max(300, CharacterImage.Width + 64);
+        var characterHeight = Math.Min(180, Math.Max(150, workArea.Height * 0.22));
+        CharacterRig.Height = characterHeight;
+        CharacterRig.Width = characterHeight * (150d / 180d);
+        Height = characterHeight + 74;
+        Width = Math.Max(300, CharacterRig.Width + 64);
 
         var saved = LoadSavedPosition();
         _roamingEnabled = saved?.RoamingEnabled ?? true;
@@ -436,8 +412,6 @@ public partial class AnimeCompanionWindow : Window
             _state.Equals("Error", StringComparison.OrdinalIgnoreCase) ||
             _state.Equals("Confused", StringComparison.OrdinalIgnoreCase);
 
-        // The supplied illustration is a single, flattened pose. These are
-        // whole-body movements, not independently rigged facial animation.
         var breathing = Math.Sin(phase * 0.48);
         var floatAmplitude = isThinking ? 4.2 : isListening ? 2.8 : 2.2;
         _floatTransform.Y = Math.Sin(phase * 0.30) * floatAmplitude + breathing * 1.1;
@@ -449,6 +423,34 @@ public partial class AnimeCompanionWindow : Window
 
         var swayAmount = isSpeaking ? 1.0 : isThinking ? 0.65 : 0.3;
         _swayTransform.Angle = Math.Sin(phase * (isSpeaking ? 1.0 : 0.43)) * swayAmount;
+
+        // Independent rig controls: head gaze, arm gestures, walking legs,
+        // blinking eyes and speech-synchronised mouth movement.
+        _headTransform.Angle = isThinking
+            ? 5 + Math.Sin(phase * 0.22) * 2
+            : isListening ? Math.Sin(phase * 0.30) * 3 : Math.Sin(phase * 0.18) * 1.2;
+
+        _leftArmTransform.Angle = isSpeaking
+            ? -12 + Math.Sin(phase * 1.35) * 15
+            : isListening ? -7 : isThinking ? -3 : Math.Sin(phase * 0.45) * 2;
+        _rightArmTransform.Angle = isSpeaking
+            ? 10 + Math.Sin(phase * 1.35 + 1.1) * 17
+            : isThinking ? 15 : isListening ? 5 : Math.Sin(phase * 0.45 + 1) * 2;
+
+        var isWalking = _roamingEnabled &&
+            _state.Equals("Idle", StringComparison.OrdinalIgnoreCase) &&
+            (Math.Abs(_roamingTarget.X - Left) > 3 || Math.Abs(_roamingTarget.Y - Top) > 3);
+        var walkSwing = isWalking ? Math.Sin(phase * 2.2) * 17 : 0;
+        _leftLegTransform.Angle = walkSwing;
+        _rightLegTransform.Angle = -walkSwing;
+
+        var blinkPhase = elapsed % 4.6;
+        var eyeOpen = blinkPhase < 0.14 ? 0.12 : 1.0;
+        _leftEyeTransform.ScaleY = eyeOpen;
+        _rightEyeTransform.ScaleY = eyeOpen;
+        _mouthTransform.ScaleY = isSpeaking
+            ? 0.55 + Math.Abs(Math.Sin(phase * 3.1)) * 0.9
+            : 0.28;
 
         // Reactions are conveyed through the character's movement and aura.
         // Mouth motion is deliberately not advertised as phoneme-level lip-sync.
