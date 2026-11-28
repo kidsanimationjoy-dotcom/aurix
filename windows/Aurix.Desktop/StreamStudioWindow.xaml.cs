@@ -405,7 +405,7 @@ public partial class StreamStudioWindow : Window
     }
 
     private bool Confirm(string message)
-        => MessageBox.Show(this, message, "AURIX approval required",
+        => System.Windows.MessageBox.Show(this, message, "AURIX approval required",
             MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
 
     private async Task RunObsActionAsync(Func<Task> action, string label)
