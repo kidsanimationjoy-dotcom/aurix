@@ -487,6 +487,8 @@ public static class AiDesktopCommandParser
                 RequireOnlyProperties(item, "kind", "folder", "filename");
                 var folder = RequiredString(item, "folder", 1, 20);
                 var fileName = RequiredString(item, "filename", 1, 84);
+                if (DesktopFileService.IsCredentialLikeFileName(fileName))
+                    throw new InvalidOperationException("AURIX refuses to read text files whose names suggest credentials or secrets.");
                 if (!ExplicitlyRequestedFileRead(folder, fileName, userPrompt))
                     throw new InvalidOperationException("AURIX requires the exact .txt filename and Desktop/Documents folder in an explicit read request.");
                 return new DesktopTaskStep(
