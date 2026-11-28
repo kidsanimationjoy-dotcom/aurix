@@ -259,6 +259,81 @@
           </Border>
         </Grid>
       </TabItem>
+      <TabItem Header="PERFORMANCE">
+        <Grid Margin="18">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel>
+            <TextBlock Text="OBS PERFORMANCE" FontSize="11" FontWeight="Bold" Foreground="#83A7C9"/>
+            <TextBlock Text="Read-only diagnostics from OBS: CPU usage, memory, available recording disk, render FPS and skipped frame counters."
+                       Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,10"/>
+          </StackPanel>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+            <Button x:Name="RefreshPerformanceButton" Content="Refresh performance"
+                    Click="RefreshPerformanceButton_Click" IsEnabled="False"
+                    Background="#176B9C" BorderBrush="#2B9DD9"/>
+            <TextBlock x:Name="PerformanceUpdatedText" Text="Not yet measured"
+                       Foreground="#9CB0CC" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Grid Grid.Row="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <UniformGrid Columns="3" Rows="1">
+              <Border Background="#10273B" BorderBrush="#294867" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,8,8">
+                <StackPanel>
+                  <TextBlock Text="CPU USAGE" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfCpuText" Text="—" FontSize="25" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Background="#10273B" BorderBrush="#294867" BorderThickness="1" CornerRadius="10" Padding="16" Margin="4,0,4,8">
+                <StackPanel>
+                  <TextBlock Text="OBS MEMORY" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfMemoryText" Text="—" FontSize="25" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Background="#10273B" BorderBrush="#294867" BorderThickness="1" CornerRadius="10" Padding="16" Margin="8,0,0,8">
+                <StackPanel>
+                  <TextBlock Text="RENDER FPS" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfFpsText" Text="—" FontSize="25" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+            <UniformGrid Grid.Row="1" Columns="3" Rows="1">
+              <Border Background="#0E1D30" BorderBrush="#253F5B" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,8,8">
+                <StackPanel>
+                  <TextBlock Text="AVG FRAME RENDER" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfRenderTimeText" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Background="#0E1D30" BorderBrush="#253F5B" BorderThickness="1" CornerRadius="10" Padding="16" Margin="4,0,4,8">
+                <StackPanel>
+                  <TextBlock Text="RENDER THREAD DROPS" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfRenderDropsText" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+              <Border Background="#0E1D30" BorderBrush="#253F5B" BorderThickness="1" CornerRadius="10" Padding="16" Margin="8,0,0,8">
+                <StackPanel>
+                  <TextBlock Text="OUTPUT THREAD DROPS" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                  <TextBlock x:Name="PerfOutputDropsText" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+            <Border Grid.Row="2" Background="#0E1D30" BorderBrush="#253F5B" BorderThickness="1"
+                    CornerRadius="10" Padding="16">
+              <StackPanel>
+                <TextBlock Text="AVAILABLE RECORDING DISK" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
+                <TextBlock x:Name="PerfDiskText" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,5,0,8"/>
+                <TextBlock x:Name="PerfDetailsText" Text="Connect OBS to read performance diagnostics."
+                           Foreground="#9CB0CC" FontSize="12" TextWrapping="Wrap"/>
+                <TextBlock Text="These are OBS-reported counters, not a diagnosis of the internet connection or streaming platform. Refresh to read the latest values."
+                           Foreground="#A9B9D2" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </TabItem>
     </TabControl>
 
     <Border Grid.Row="3" Background="#10233A" BorderBrush="#294867" BorderThickness="1"
