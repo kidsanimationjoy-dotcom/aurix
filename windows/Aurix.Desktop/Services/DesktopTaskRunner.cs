@@ -78,6 +78,18 @@ public static class DesktopTaskRunner
                         hasFailure |= !click.Success;
                         break;
 
+                    case DesktopTaskStepKind.ActivateControl:
+                        progress?.Invoke("Locating the requested application control…");
+                        var activation = DesktopInteractionService.ActivateControl(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(activation.Message);
+                        stepSucceeded = activation.Success;
+                        hasFailure |= !activation.Success;
+                        break;
+
                     case DesktopTaskStepKind.TypeText:
                         progress?.Invoke("Locating the requested text field…");
                         var type = DesktopInteractionService.TypeText(
