@@ -62,8 +62,16 @@ Check("overlay title and subtitle are HTML encoded",
     !overlayHtml.Contains("<script>alert(1)</script>"));
 Check("overlay renderer uses fixed selected theme palette",
     overlayHtml.Contains("#F4C66A") && overlayHtml.Contains("#191B24"));
-Reject("overlay renderer rejects an oversized title", () =>
-    StudioOverlayService.RenderLowerThird(new string('A', 81), "", "Azure"));
+var oversizedOverlayRejected = false;
+try
+{
+    _ = StudioOverlayService.RenderLowerThird(new string('A', 81), "", "Azure");
+}
+catch (ArgumentException)
+{
+    oversizedOverlayRejected = true;
+}
+Check("overlay renderer rejects an oversized title", oversizedOverlayRejected);
 
 
 Check("AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("AURIX", 0.65));
