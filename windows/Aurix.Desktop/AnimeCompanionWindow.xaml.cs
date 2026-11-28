@@ -251,7 +251,7 @@ public partial class AnimeCompanionWindow : Window
 
     private void OpenControlCenterButton_Click(object sender, RoutedEventArgs e)
     {
-        var controlCenter = Application.Current?.MainWindow;
+        var controlCenter = System.Windows.Application.Current?.MainWindow;
         if (controlCenter is null || ReferenceEquals(controlCenter, this))
             return;
 
