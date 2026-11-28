@@ -49,6 +49,11 @@ var fencedJson = string.Join(Environment.NewLine,
 var fencedAnswer = AiDesktopCommandParser.Parse(fencedJson, "What can you help me do?");
 Check("fenced JSON answer accepted", !fencedAnswer.IsPlan && fencedAnswer.Message == "Hello from a local model.");
 
+var speakable = SpeechTextFormatter.ToSpeakableText("**Ready.** [Open settings](https://example.com) and `save` it.");
+Check("spoken answer removes markdown and raw URLs",
+    speakable.Contains("Ready.") && speakable.Contains("Open settings") &&
+    !speakable.Contains("https://") && !speakable.Contains("**"));
+
 
 Check("AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("AURIX", 0.65));
 Check("Hey AURIX wake phrase accepted without clap", WakePhrasePolicy.IsAccepted("Hey AURIX", 0.65));
@@ -195,6 +200,20 @@ Check("exact user text can target a named non-sensitive field in another window"
     genericWindowType.Plan?.Steps.Single().Kind == DesktopTaskStepKind.TypeText &&
     genericWindowType.Plan.Steps[0].TargetApp == "window:Settings - Display" &&
     genericWindowType.Plan.Steps[0].InputText == "Hello");
+
+var activateDisplayTab = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab in Settings - Display");
+Check("exact named tab can be activated in a visible window",
+    activateDisplayTab.Plan?.Steps.Single().Kind == DesktopTaskStepKind.ActivateControl &&
+    activateDisplayTab.Plan.Steps[0].TargetName == "Advanced display");
+
+Reject("control activation requires exact visible window title",
+    """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Select the Advanced display tab");
+Reject("sensitive or external-impact control activation rejected",
+    """{"type":"desktop_plan","summary":"Send a message","steps":[{"kind":"activate_control","app":"window:Discord - Chat","control":"Send"}]}""",
+    "Click the Send button in Discord - Chat");
 
 var activateDisplayTab = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Open display settings","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
