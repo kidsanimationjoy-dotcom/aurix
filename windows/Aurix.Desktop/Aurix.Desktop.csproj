@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Assets\CharacterData\part-*.txt" />
+    <EmbeddedResource Include="Assets\aurix-character.png" />
   </ItemGroup>
 
   <ItemGroup>
