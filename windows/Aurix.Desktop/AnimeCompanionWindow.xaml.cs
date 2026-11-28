@@ -118,9 +118,9 @@ public partial class AnimeCompanionWindow : Window
     {
         var workArea = SystemParameters.WorkArea;
 
-        // Scale the same full-body art for shorter displays while retaining its
+        // Scale the selected full-body art for shorter displays while retaining its
         // proportions. Keep the whole character and footer inside the work area.
-        var imageHeight = Math.Min(693, Math.Max(300, workArea.Height * 0.78));
+        var imageHeight = Math.Min(432, Math.Max(240, workArea.Height * 0.55));
         CharacterImage.Height = imageHeight;
         CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
         Height = imageHeight + 43;
