@@ -35,7 +35,7 @@
         <TextBlock Text="INSTALLED ENGLISH VOICE" FontSize="10" FontWeight="Bold" Foreground="#83A7C9"/>
         <ComboBox x:Name="VoiceCombo" Height="38" Margin="0,8,0,8"
                   DisplayMemberPath="DisplayName" SelectedValuePath="VoiceName"
-                  Background="#0A1728" Foreground="#10233A" Padding="8"/>
+                  Background="#0A1728" Foreground="#F1F7FF" Padding="8"/>
         <TextBlock x:Name="VoiceDetailsText" Text="Detecting installed voices…"
                    Foreground="#A9B9D2" TextWrapping="Wrap"/>
       </StackPanel>
