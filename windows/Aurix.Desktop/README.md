@@ -4,9 +4,9 @@ This is the native Windows desktop companion for AURIX. It is a real WPF desktop
 
 ## Desktop character preview
 
-The active desktop presence is an original full-body male anime character rendered by the native WPF overlay. It remains visible in idle mode and reacts to listening, thinking and speaking states with breathing/floating motion, blinking, gaze and brow changes, a small gesture and a speaking-mouth animation.
+The active desktop presence is the full-body male anime character selected by the AURIX user. The transparent PNG is embedded in the WPF application, so the character does not depend on a remote image download. The overlay stays visible in idle mode and reacts to listening, thinking and speaking states with whole-body floating, gentle breathing, sway, a subtle bounce and state-based aura changes.
 
-This is the first character-runtime preview. The art is currently vector-drawn in WPF; phoneme-level lip-sync, a professionally rigged character, user dragging/roaming, multi-monitor positioning and live device testing are still pending. The mouth movement follows the speaking state and is not a claim of accurate audio lip-sync.
+The current illustration is a single flattened pose. It does not contain separate eye, mouth, hair or limb layers, so independent facial expressions, true phoneme-level lip-sync and articulated gestures are not claimed. Professional rigging, dragging/roaming, edge docking, multi-monitor-aware placement and live device testing remain future work.
 
 ## Stream Studio (OBS integration preview)
 
