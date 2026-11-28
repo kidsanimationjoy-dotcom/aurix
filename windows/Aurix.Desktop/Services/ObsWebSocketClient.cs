@@ -1,0 +1,280 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace Aurix.Desktop.Services;
+
+/// <summary>
+/// Small, local OBS WebSocket v5 client. It only exposes named OBS operations;
+/// credentials are held in memory for this connection and are never logged or persisted.
+/// </summary>
+public sealed class ObsWebSocketClient : IAsyncDisposable
+{
+    private const int RpcVersion = 1;
+    private const int MaximumMessageBytes = 1024 * 1024;
+    private readonly SemaphoreSlim _requestGate = new(1, 1);
+    private ClientWebSocket? _socket;
+
+    public bool IsConnected => _socket?.State == WebSocketState.Open;
+
+    public async Task ConnectAsync(Uri endpoint, string password, CancellationToken cancellationToken = default)
+    {
+        if (endpoint is null || (endpoint.Scheme != "ws" && endpoint.Scheme != "wss"))
+            throw new ArgumentException("Use a ws:// or wss:// OBS WebSocket address.", nameof(endpoint));
+
+        if (endpoint.Scheme == "ws" &&
+            !endpoint.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
+            !IPAddress.TryParse(endpoint.Host, out var address) ||
+            endpoint.Scheme == "ws" && IPAddress.TryParse(endpoint.Host, out address) && !IPAddress.IsLoopback(address))
+            throw new InvalidOperationException("For safety, an unencrypted OBS connection must use localhost or a loopback IP. Use wss:// for a remote endpoint.");
+
+        if (password.Length > 512)
+            throw new ArgumentException("OBS password is too long.", nameof(password));
+
+        await DisconnectAsync();
+        var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            await socket.ConnectAsync(endpoint, timeout.Token);
+
+            using var hello = await ReceiveJsonAsync(socket, timeout.Token);
+            var root = hello.RootElement;
+            if (GetInt(root, "op") != 0 || !root.TryGetProperty("d", out var helloData))
+                throw new InvalidOperationException("OBS did not send a valid WebSocket Hello message.");
+
+            string? authentication = null;
+            if (helloData.TryGetProperty("authentication", out var authData))
+            {
+                if (string.IsNullOrEmpty(password))
+                    throw new InvalidOperationException("OBS requires a WebSocket password. Enter the password configured in OBS.");
+                var salt = GetRequiredString(authData, "salt");
+                var challenge = GetRequiredString(authData, "challenge");
+                authentication = ComputeAuthenticationResponse(password, salt, challenge);
+            }
+
+            var identifyData = new Dictionary<string, object?>
+            {
+                ["rpcVersion"] = RpcVersion,
+                ["eventSubscriptions"] = 0
+            };
+            if (authentication is not null)
+                identifyData["authentication"] = authentication;
+
+            await SendJsonAsync(socket, new { op = 1, d = identifyData }, timeout.Token);
+            using var identified = await ReceiveJsonAsync(socket, timeout.Token);
+            if (GetInt(identified.RootElement, "op") != 2)
+                throw new InvalidOperationException("OBS did not confirm the WebSocket session. Check the password and OBS WebSocket settings.");
+
+            _socket = socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> GetSceneNamesAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetSceneList", null, cancellationToken);
+        var names = new List<string>();
+        if (TryGetResponseData(response.RootElement, out var data) &&
+            data.TryGetProperty("scenes", out var scenes) &&
+            scenes.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var scene in scenes.EnumerateArray())
+            {
+                if (scene.TryGetProperty("sceneName", out var name) && name.ValueKind == JsonValueKind.String)
+                {
+                    var value = name.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                        names.Add(value);
+                }
+            }
+        }
+        return names;
+    }
+
+    public async Task<string> GetStreamStatusAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetStreamStatus", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var active = data.TryGetProperty("outputActive", out var value) && value.ValueKind == JsonValueKind.True;
+        return active ? "Streaming" : "Not streaming";
+    }
+
+    public async Task<string> GetRecordStatusAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendRequestAsync("GetRecordStatus", null, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        var active = data.TryGetProperty("outputActive", out var value) && value.ValueKind == JsonValueKind.True;
+        return active ? "Recording" : "Not recording";
+    }
+
+    public async Task SwitchSceneAsync(string sceneName, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256)
+            throw new ArgumentException("Choose a valid scene name.", nameof(sceneName));
+        using var _ = await SendRequestAsync("SetCurrentProgramScene", new { sceneName }, cancellationToken);
+    }
+
+    public async Task StartRecordingAsync(CancellationToken cancellationToken = default)
+        => await SendRequestAndDisposeAsync("StartRecord", null, cancellationToken);
+
+    public async Task StopRecordingAsync(CancellationToken cancellationToken = default)
+        => await SendRequestAndDisposeAsync("StopRecord", null, cancellationToken);
+
+    public async Task StartStreamingAsync(CancellationToken cancellationToken = default)
+        => await SendRequestAndDisposeAsync("StartStream", null, cancellationToken);
+
+    public async Task StopStreamingAsync(CancellationToken cancellationToken = default)
+        => await SendRequestAndDisposeAsync("StopStream", null, cancellationToken);
+
+    public static string ComputeAuthenticationResponse(string password, string salt, string challenge)
+    {
+        var secretBytes = SHA256.HashData(Encoding.UTF8.GetBytes(password + salt));
+        var secret = Convert.ToBase64String(secretBytes);
+        var authBytes = SHA256.HashData(Encoding.UTF8.GetBytes(secret + challenge));
+        CryptographicOperations.ZeroMemory(secretBytes);
+        return Convert.ToBase64String(authBytes);
+    }
+
+    private async Task SendRequestAndDisposeAsync(string requestType, object? requestData, CancellationToken cancellationToken)
+    {
+        using var _ = await SendRequestAsync(requestType, requestData, cancellationToken);
+    }
+
+    private async Task<JsonDocument> SendRequestAsync(string requestType, object? requestData, CancellationToken cancellationToken)
+    {
+        await _requestGate.WaitAsync(cancellationToken);
+        try
+        {
+            var socket = _socket;
+            if (socket?.State != WebSocketState.Open)
+                throw new InvalidOperationException("AURIX is not connected to OBS. Connect OBS first.");
+
+            var requestId = Guid.NewGuid().ToString("N");
+            var data = new Dictionary<string, object?>
+            {
+                ["requestType"] = requestType,
+                ["requestId"] = requestId
+            };
+            if (requestData is not null)
+                data["requestData"] = requestData;
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            await SendJsonAsync(socket, new { op = 6, d = data }, timeout.Token);
+
+            while (true)
+            {
+                using var message = await ReceiveJsonAsync(socket, timeout.Token);
+                var root = message.RootElement;
+                if (GetInt(root, "op") != 7 || !root.TryGetProperty("d", out var responseData))
+                    continue;
+
+                if (!responseData.TryGetProperty("requestId", out var id) ||
+                    !string.Equals(id.GetString(), requestId, StringComparison.Ordinal))
+                    continue;
+
+                if (!responseData.TryGetProperty("requestStatus", out var status) ||
+                    !status.TryGetProperty("result", out var result) ||
+                    result.ValueKind != JsonValueKind.True)
+                {
+                    var comment = status.ValueKind == JsonValueKind.Object &&
+                                  status.TryGetProperty("comment", out var reason)
+                        ? reason.GetString()
+                        : null;
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(comment)
+                        ? $"OBS rejected {requestType}."
+                        : $"OBS rejected {requestType}: {comment}");
+                }
+
+                return JsonDocument.Parse(responseData.GetRawText());
+            }
+        }
+        finally
+        {
+            _requestGate.Release();
+        }
+    }
+
+    private static async Task SendJsonAsync(ClientWebSocket socket, object payload, CancellationToken cancellationToken)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
+        await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cancellationToken);
+    }
+
+    private static async Task<JsonDocument> ReceiveJsonAsync(ClientWebSocket socket, CancellationToken cancellationToken)
+    {
+        using var stream = new MemoryStream();
+        var buffer = new byte[8192];
+        WebSocketReceiveResult result;
+        do
+        {
+            result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+            if (result.MessageType == WebSocketMessageType.Close)
+                throw new InvalidOperationException("OBS closed the WebSocket connection.");
+            if (result.MessageType != WebSocketMessageType.Text)
+                throw new InvalidOperationException("OBS sent an unsupported WebSocket message type.");
+            if (stream.Length + result.Count > MaximumMessageBytes)
+                throw new InvalidOperationException("OBS sent an oversized WebSocket message.");
+            stream.Write(buffer, 0, result.Count);
+        } while (!result.EndOfMessage);
+
+        return JsonDocument.Parse(stream.ToArray());
+    }
+
+    private static bool TryGetResponseData(JsonElement root, out JsonElement data)
+    {
+        data = default;
+        return root.TryGetProperty("responseData", out data) && data.ValueKind == JsonValueKind.Object;
+    }
+
+    private static JsonElement GetResponseData(JsonElement root)
+        => TryGetResponseData(root, out var data)
+            ? data
+            : throw new InvalidOperationException("OBS returned an empty response.");
+
+    private static int GetInt(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.TryGetInt32(out var number)
+            ? number
+            : -1;
+
+    private static string GetRequiredString(JsonElement element, string name)
+        => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String &&
+           !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()!
+            : throw new InvalidOperationException($"OBS Hello message did not include {name}.");
+
+    public async Task DisconnectAsync()
+    {
+        var socket = _socket;
+        _socket = null;
+        if (socket is null)
+            return;
+
+        try
+        {
+            if (socket.State == WebSocketState.Open)
+                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "AURIX disconnect", CancellationToken.None);
+        }
+        catch (WebSocketException) { }
+        finally
+        {
+            socket.Dispose();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await DisconnectAsync();
+        _requestGate.Dispose();
+    }
+}
