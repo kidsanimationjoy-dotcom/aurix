@@ -90,6 +90,18 @@ public static class DesktopTaskRunner
                         hasFailure |= !activation.Success;
                         break;
 
+                    case DesktopTaskStepKind.PressShortcut:
+                        progress?.Invoke("Verifying the target window before sending a keyboard shortcut…");
+                        var shortcut = DesktopInteractionService.PressShortcut(
+                            step.TargetApp ?? string.Empty,
+                            step.TargetName ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(shortcut.Message);
+                        stepSucceeded = shortcut.Success;
+                        hasFailure |= !shortcut.Success;
+                        break;
+
                     case DesktopTaskStepKind.TypeText:
                         progress?.Invoke("Locating the requested text field…");
                         var type = DesktopInteractionService.TypeText(
