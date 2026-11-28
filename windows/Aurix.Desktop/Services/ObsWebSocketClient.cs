@@ -227,6 +227,49 @@ public sealed class ObsWebSocketClient : IAsyncDisposable
             new { inputName, inputVolumeMul = volumeMultiplier }, cancellationToken);
     }
 
+    public async Task<int> CreateLocalBrowserSourceAsync(
+        string sceneName, string inputName, string htmlFilePath, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256)
+            throw new ArgumentException("Choose a valid OBS scene.", nameof(sceneName));
+        if (string.IsNullOrWhiteSpace(inputName) || inputName.Length > 100)
+            throw new ArgumentException("Choose a valid OBS source name.", nameof(inputName));
+        if (string.IsNullOrWhiteSpace(htmlFilePath) || !Path.IsPathRooted(htmlFilePath))
+            throw new ArgumentException("AURIX requires an absolute path to its local overlay HTML file.", nameof(htmlFilePath));
+
+        var overlayRoot = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AURIX", "Studio", "Overlays"));
+        var fullPath = Path.GetFullPath(htmlFilePath);
+        var rootPrefix = overlayRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(Path.GetExtension(fullPath), ".html", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(fullPath))
+            throw new InvalidOperationException("AURIX can only add HTML overlays generated in its own Studio overlay folder.");
+
+        var settings = new
+        {
+            is_local_file = true,
+            local_file = fullPath,
+            width = 1920,
+            height = 1080,
+            fps = 30,
+            shutdown = false,
+            restart_when_active = true
+        };
+        using var response = await SendRequestAsync("CreateInput", new
+        {
+            sceneName,
+            inputName,
+            inputKind = "browser_source",
+            inputSettings = settings,
+            sceneItemEnabled = true
+        }, cancellationToken);
+        var data = GetResponseData(response.RootElement);
+        return data.TryGetProperty("sceneItemId", out var idValue) && idValue.TryGetInt32(out var id) && id >= 0
+            ? id
+            : throw new InvalidOperationException("OBS created the browser source but did not return a scene item ID.");
+    }
     public async Task<IReadOnlyList<ObsSceneItem>> GetSceneItemsAsync(string sceneName, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(sceneName) || sceneName.Length > 256)
