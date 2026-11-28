@@ -166,7 +166,7 @@ public partial class AnimeCompanionWindow : Window
         CharacterImage.Height = imageHeight;
         CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
         Height = imageHeight + 74;
-        Width = Math.Max(280, CharacterImage.Width + 32);
+        Width = Math.Max(340, CharacterImage.Width + 64);
 
         var saved = LoadSavedPosition();
         _roamingEnabled = saved?.RoamingEnabled ?? true;
