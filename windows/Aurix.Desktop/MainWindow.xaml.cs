@@ -640,7 +640,10 @@ public partial class MainWindow : Window
         var voice = _handsFreeVoice;
         _handsFreeVoice = null;
         voice?.Dispose();
-        SetCompanionIdle();
+
+        // Shutdown must never transition back to Idle: the application may
+        // already have closed this overlay, and SetState would try to Show it.
+        _animeCompanion?.HideCharacter();
         UpdateTrayWakeState?.Invoke(false);
     }
 
@@ -1101,7 +1104,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         ShutdownHandsFree();
         _taskRuns.CancelCurrent();
         _speechSynthesizer?.SpeakAsyncCancelAll();
-        SetCompanionIdle();
+        _animeCompanion?.HideCharacter();
         _animeCompanion?.Close();
         _animeCompanion = null;
         _speechSynthesizer?.Dispose();
