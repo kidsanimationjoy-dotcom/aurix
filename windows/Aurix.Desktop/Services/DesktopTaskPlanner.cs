@@ -9,7 +9,8 @@ public enum DesktopTaskStepKind
     InspectWindows,
     InspectControls,
     ClickButton,
-    TypeText
+    TypeText,
+    CreateTextFile
 }
 
 public sealed record DesktopTaskStep(
@@ -54,7 +55,25 @@ public static class DesktopTaskPlanner
         if (command.Length == 0)
             return Invalid("Type or say a task first.");
 
+        if (command.Length > 6_000)
+            return Invalid("AURIX limits a task instruction to 6,000 characters.");
+
         var normalized = Regex.Replace(command, @"\s+", " ").Trim();
+        var fileMatch = Regex.Match(command,
+            @"^\s*(?:please\s+)?create\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (fileMatch.Success)
+        {
+            var fileName = fileMatch.Groups["filename"].Value;
+            var folder = fileMatch.Groups["folder"].Value;
+            var content = fileMatch.Groups["content"].Value;
+            if (!DesktopFileService.IsAllowedFileName(fileName))
+                return Invalid("Choose a simple .txt filename such as notes.txt. Folder paths and special device names are not allowed.");
+            return Valid(
+                $"AURIX will create a new {fileName} in your {folder} folder after showing you the exact contents for approval. Existing files will never be overwritten.",
+                new DesktopTaskStep(DesktopTaskStepKind.CreateTextFile, $"Create {fileName} in {folder}",
+                    TargetApp: folder, TargetName: fileName, InputText: content));
+        }
 
         if (Regex.IsMatch(normalized,
             @"^(show|list|inspect)( me)? (the )?(open )?(windows|apps|applications)$",

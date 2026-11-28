@@ -16,9 +16,11 @@ The overlay and workspace share one character state, conversation state and task
 
 ## Current desktop preview milestone
 
-The Windows preview now embeds the selected transparent male character in the application package. The character responds to idle, listening, thinking, speaking, success and concern states with whole-body movement and aura changes. The desktop overlay now provides a small control strip to move the character by mouse drag or keyboard arrow keys, open the AURIX workspace, or hide him. Position is saved locally in the current Windows account and clamped to the virtual desktop bounds; the main workspace includes a Show character control to restore him.
+The Windows preview embeds the selected transparent male character in the application package. The character responds to idle, listening, thinking, speaking, success and concern states with whole-body movement and aura changes. The overlay provides Move, Open, Hide and automatic-roaming pause/resume controls. When idle and roaming is enabled, AURIX glides between four safe corner stations inside the current Windows work area; movement pauses while he is listening, thinking or speaking. Position and roaming preference are saved locally in the current Windows account. The main workspace includes a Show character control to restore him.
 
-This is still a preview, not the complete character experience. The current artwork is a single flattened image, so it does not yet support independently rigged facial expressions, blink animation, phoneme-level lip-sync, articulated gestures, autonomous roaming or advanced multi-monitor docking. The interaction strip is intentionally separate from the character artwork so ordinary clicks on the artwork remain pass-through.
+The local task runner can also create a new UTF-8 .txt file in the user's Desktop or Documents folder after showing the exact destination and contents for approval. It rejects arbitrary paths and unsafe filenames, never overwrites an existing file, and excludes file contents from the local audit log.
+
+This remains a preview, not the complete character experience. The artwork is still a single flattened image, so independently rigged facial expressions, blinking, phoneme-level lip-sync and articulated gestures are not implemented. Roaming currently uses four waypoints within the primary display's Windows work area; it is not yet window-aware and does not yet understand multi-monitor topology. Computer work remains limited to the documented action allowlist and explicit approvals, not unrestricted control of every app. The interaction strip remains separate from the click-through character artwork.
 
 ## 2. Character identity and art direction
 

@@ -10,9 +10,9 @@ This repository is the independent AURIX project. It is separate from the AURIX-
 
 - **Character first:** original male anime character with a distinctive full-body design, expressive face, animated movement, gestures and speech-synchronised mouth motion.
 - **Personality:** confident, witty, playful, intelligent and dependable; configurable without becoming repetitive or intrusive.
-- **Desktop presence:** transparent overlay, enter/exit transitions, idle animation, bounded roaming, screen-edge docking, cursor gaze and multi-monitor support.
+- **Desktop presence:** transparent overlay, idle animation, automatic idle roaming between four corners of the primary display's work area, a visible pause/resume control and saved placement. Window-aware movement, cursor gaze and full multi-monitor roaming remain planned.
 - **Voice:** opt-in wake phrase, natural conversation, speech output, interruption, microphone diagnostics and visible privacy state.
-- **Computer control:** supported Windows application launching, window management, approved file workflows, UI Automation, screen context and multi-step task execution with verification.
+- **Computer control:** supported Windows application launching, read-only window/control inspection, explicitly named approval-gated UI Automation in supported apps, new .txt file creation in Desktop/Documents without overwriting, and stoppable multi-step task execution.
 - **Safety and trust:** scoped permissions, approval for sensitive actions, transparent activity history, privacy controls and emergency stop.
 - **Optional integrations:** OBS, Twitch, Discord and other services are secondary modules, not the product's identity.
 

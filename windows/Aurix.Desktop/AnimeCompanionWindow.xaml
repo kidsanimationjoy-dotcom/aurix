@@ -38,6 +38,7 @@
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0" VerticalAlignment="Center"
@@ -71,6 +72,14 @@
                 Click="HideCharacterButton_Click"
                 Background="#C5482932" Foreground="#FFE8EC"
                 BorderBrush="#887B4653" BorderThickness="1"
+                Padding="6,5" Margin="3,0,0,0" FontSize="9"
+                Cursor="Hand"/>
+
+        <Button x:Name="RoamCharacterButton" Grid.Column="4" Content="PAUSE"
+                ToolTip="Pause automatic desktop roaming"
+                Click="RoamCharacterButton_Click"
+                Background="#C51B3858" Foreground="#EAF4FF"
+                BorderBrush="#5573BDEB" BorderThickness="1"
                 Padding="6,5" Margin="3,0,0,0" FontSize="9"
                 Cursor="Hand"/>
       </Grid>

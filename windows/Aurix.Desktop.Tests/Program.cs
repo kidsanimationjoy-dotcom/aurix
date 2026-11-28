@@ -1,3 +1,4 @@
+using Aurix.Desktop;
 using Aurix.Desktop.Services;
 
 var passed = 0;
@@ -72,6 +73,52 @@ Check("allowlisted application launch accepted",
     launch.IsPlan && launch.Plan?.Steps.Count == 1 &&
     launch.Plan.Steps[0].Kind == DesktopTaskStepKind.LaunchApplication &&
     launch.Plan.Steps[0].Executable == "calc.exe");
+
+var createFilePlan = DesktopTaskPlanner.CreatePlan(
+    @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
+Check("explicit Desktop text-file creation plan accepted",
+    createFilePlan.IsValid &&
+    createFilePlan.Steps.Single().Kind == DesktopTaskStepKind.CreateTextFile &&
+    createFilePlan.Steps[0].TargetApp == "Desktop" &&
+    createFilePlan.Steps[0].TargetName == "aurix-notes.txt" &&
+    createFilePlan.Steps[0].InputText == "My project notes");
+Check("text-file planner rejects an arbitrary path",
+    !DesktopTaskPlanner.CreatePlan(
+        @"Create a text file named ""..\outside.txt"" on Desktop with content ""No""").IsValid);
+Check("Desktop file service accepts plain text filenames",
+    DesktopFileService.IsAllowedFileName("meeting-notes.txt"));
+Check("Desktop file service rejects path separators",
+    !DesktopFileService.IsAllowedFileName(@"..\outside.txt"));
+Check("Desktop file service rejects non-text extensions",
+    !DesktopFileService.IsAllowedFileName("notes.exe"));
+Check("Desktop file service rejects reserved device names",
+    !DesktopFileService.IsAllowedFileName("CON.txt"));
+Check("Desktop file service limits destinations",
+    DesktopFileService.IsSupportedFolder("Desktop") &&
+    DesktopFileService.IsSupportedFolder("Documents") &&
+    !DesktopFileService.IsSupportedFolder("Downloads"));
+
+var fileCreateProposal = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"My project notes"}]}""",
+    @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
+Check("AI-proposed text-file creation accepted only for the exact request",
+    fileCreateProposal.Plan?.Steps.Single().Kind == DesktopTaskStepKind.CreateTextFile &&
+    fileCreateProposal.Plan.Steps[0].InputText == "My project notes");
+Reject("AI cannot invent the content of a new file",
+    """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"Invented notes"}]}""",
+    @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
+Reject("AI cannot create a file without an explicit user request",
+    """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"Desktop","filename":"aurix-notes.txt","content":"My project notes"}]}""",
+    "Please organise my computer");
+Reject("AI file creation rejects arbitrary folder paths",
+    """{"type":"desktop_plan","summary":"Create notes","steps":[{"kind":"create_text_file","folder":"C:\\Temp","filename":"aurix-notes.txt","content":"My project notes"}]}""",
+    @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
+
+var roamingPoints = CompanionRoamingPolicy.CreateWaypoints(0, 0, 1366, 768, 320, 500, 14);
+Check("desktop roaming policy generates four edge stations", roamingPoints.Count == 4);
+Check("desktop roaming stations stay inside the work area",
+    roamingPoints.All(point => point.Left >= 14 && point.Top >= 14 &&
+        point.Left + 320 <= 1352 && point.Top + 500 <= 754));
 
 var closeProposal = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Close Notepad","steps":[{"kind":"close_application","app":"Notepad"}]}""",

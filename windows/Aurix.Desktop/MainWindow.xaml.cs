@@ -822,16 +822,17 @@ Supported formats:
   {"kind":"inspect_windows"},
   {"kind":"inspect_controls","app":"Notepad"},
   {"kind":"click_button","app":"Notepad","button":"Save"},
-  {"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello"}
+  {"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello"},
+  {"kind":"create_text_file","folder":"Desktop","filename":"notes.txt","content":"My notes"}
 ]}
 
 Use only these exact action kinds and fields. Use only these apps:
 Notepad, Calculator, Paint, File Explorer, Microsoft Edge, Google Chrome, Windows Terminal, Discord, Spotify.
-Application launching and read-only inspection may target any app in that allowlist. AI-proposed button clicks are limited to Notepad, Paint and Calculator, require exact user-named targets and individual approval, and are blocked for destructive or external-impact controls. Text entry remains Notepad-only. Use "answer" for other UI changes.
+Application launching and read-only inspection may target any app in that allowlist. AI-proposed button clicks are limited to Notepad, Paint and Calculator, require exact user-named targets and individual approval, and are blocked for destructive or external-impact controls. Text entry remains Notepad-only. A create_text_file action may create a brand-new UTF-8 .txt file in the user's Desktop or Documents folder only; the user must explicitly provide the exact filename, destination folder and full contents, then approve the exact file operation. Existing files are never overwritten. Use "answer" for other UI changes.
 A plan may contain one to five steps. Use "answer" for anything outside this exact capability set.
 Only propose an application launch if the user explicitly asks to open, launch or start that exact app. Only propose a close_application step if the user explicitly asks to close the exact named Notepad, Paint or Calculator app; AURIX sends a normal Windows close request and never force-terminates the process. Only propose open-window inspection when the user asks to show/list/inspect open windows or apps. Only propose control inspection when the user explicitly asks to inspect/show/list controls, buttons or fields in that exact app. Do not add extra apps or inspection steps just because they seem useful or because an app is mentioned in another context.
 Only propose a click when the exact button label appears in the user's latest instruction as the target of a click/press/select/activate request. Only propose text entry when the exact text and exact field label both appear in the user's latest instruction together with an affirmative type/enter/write/paste request. Do not infer or invent a button, text value, or field name: AURIX independently checks these values against that latest instruction.
-Do not propose shell commands, scripts, arbitrary file access, network access, browser navigation, purchases, payments, message sending, publishing, account changes, password/secret fields, or destructive actions.
+Do not propose shell commands, scripts, arbitrary file reads or writes, arbitrary paths, network access, browser navigation, purchases, payments, message sending, publishing, account changes, password/secret fields, or destructive actions. The single create_text_file action is the only supported file-write exception and must follow its strict filename, folder, exact-content and approval rules.
 AURIX will independently validate your JSON, display the exact plan, ask the user to approve it, and retain its own per-action approval gates. You cannot authorise or execute an action yourself. Never claim that a proposed action has already happened.
 """;
 

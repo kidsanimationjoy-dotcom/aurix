@@ -16,6 +16,7 @@ public partial class AnimeCompanionWindow : Window
     private const double CharacterArtworkAspectRatio = 2d / 3d;
 
     private readonly DispatcherTimer _animationTimer;
+    private readonly DispatcherTimer _roamingTimer;
     private readonly TranslateTransform _floatTransform = new();
     private readonly ScaleTransform _breathTransform = new(1, 1);
     private readonly RotateTransform _swayTransform = new();
@@ -23,8 +24,13 @@ public partial class AnimeCompanionWindow : Window
 
     private DateTime _animationStart = DateTime.UtcNow;
     private string _state = "Idle";
+    private DateTime _lastRoamingFrame = DateTime.UtcNow;
+    private bool _roamingEnabled = true;
+    private IReadOnlyList<CompanionRoamingPoint> _roamingWaypoints = Array.Empty<CompanionRoamingPoint>();
+    private int _roamingWaypointIndex = -1;
+    private System.Windows.Point _roamingTarget;
 
-    public sealed record CompanionPosition(double Left, double Top);
+    public sealed record CompanionPosition(double Left, double Top, bool? RoamingEnabled = null);
 
     private static string PositionFilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -34,7 +40,8 @@ public partial class AnimeCompanionWindow : Window
         CharacterImage?.Source is not null &&
         DragHandleButton is not null &&
         OpenControlCenterButton is not null &&
-        HideCharacterButton is not null;
+        HideCharacterButton is not null &&
+        RoamCharacterButton is not null;
 
     public AnimeCompanionWindow()
     {
@@ -51,8 +58,23 @@ public partial class AnimeCompanionWindow : Window
             Interval = TimeSpan.FromMilliseconds(33)
         };
         _animationTimer.Tick += AnimateCharacter;
-        Loaded += (_, _) => PositionCharacter();
-        Closed += (_, _) => _animationTimer.Stop();
+        _roamingTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(13)
+        };
+        _roamingTimer.Tick += (_, _) => AdvanceRoamingWaypoint();
+        Loaded += (_, _) =>
+        {
+            PositionCharacter();
+            _lastRoamingFrame = DateTime.UtcNow;
+            if (_roamingEnabled)
+                _roamingTimer.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _animationTimer.Stop();
+            _roamingTimer.Stop();
+        };
     }
 
     /// <summary>Shows the selected character and changes his current reaction.</summary>
@@ -76,6 +98,12 @@ public partial class AnimeCompanionWindow : Window
 
         if (!_animationTimer.IsEnabled)
             _animationTimer.Start();
+
+        if (_roamingEnabled && !_roamingTimer.IsEnabled)
+        {
+            _lastRoamingFrame = DateTime.UtcNow;
+            _roamingTimer.Start();
+        }
     }
 
     /// <summary>Stops animation and hides the desktop character.</summary>
@@ -88,6 +116,7 @@ public partial class AnimeCompanionWindow : Window
         }
 
         _animationTimer.Stop();
+        _roamingTimer.Stop();
         if (IsVisible)
             Hide();
     }
@@ -137,12 +166,19 @@ public partial class AnimeCompanionWindow : Window
         CharacterImage.Height = imageHeight;
         CharacterImage.Width = imageHeight * CharacterArtworkAspectRatio;
         Height = imageHeight + 74;
-        Width = Math.Max(280, CharacterImage.Width + 32);
+        Width = Math.Max(340, CharacterImage.Width + 64);
 
         var saved = LoadSavedPosition();
+        _roamingEnabled = saved?.RoamingEnabled ?? true;
         Left = saved?.Left ?? Math.Max(workArea.Left, workArea.Right - Width - 18);
         Top = saved?.Top ?? Math.Max(workArea.Top, workArea.Bottom - Height - 16);
         ClampToVirtualDesktop();
+        _roamingWaypoints = CompanionRoamingPolicy.CreateWaypoints(
+            workArea.Left, workArea.Top, workArea.Width, workArea.Height,
+            Width, Height, margin: 14);
+        _roamingWaypointIndex = FindNearestRoamingWaypoint();
+        _roamingTarget = new System.Windows.Point(Left, Top);
+        UpdateRoamingButton();
     }
 
     private static CompanionPosition? LoadSavedPosition()
@@ -189,7 +225,7 @@ public partial class AnimeCompanionWindow : Window
             Directory.CreateDirectory(directory);
 
             var temporaryPath = PositionFilePath + ".tmp";
-            var content = JsonSerializer.Serialize(new CompanionPosition(Left, Top));
+            var content = JsonSerializer.Serialize(new CompanionPosition(Left, Top, _roamingEnabled));
             File.WriteAllText(temporaryPath, content);
             File.Move(temporaryPath, PositionFilePath, overwrite: true);
         }
@@ -207,6 +243,8 @@ public partial class AnimeCompanionWindow : Window
         {
             DragMove();
             ClampToVirtualDesktop();
+            _roamingTarget = new System.Windows.Point(Left, Top);
+            _roamingWaypointIndex = FindNearestRoamingWaypoint();
             SavePosition();
         }
         catch (InvalidOperationException)
@@ -244,6 +282,8 @@ public partial class AnimeCompanionWindow : Window
             return;
 
         ClampToVirtualDesktop();
+        _roamingTarget = new System.Windows.Point(Left, Top);
+        _roamingWaypointIndex = FindNearestRoamingWaypoint();
         SavePosition();
         HintText.Text = "Position saved";
         e.Handled = true;
@@ -268,8 +308,103 @@ public partial class AnimeCompanionWindow : Window
     private void HideCharacterButton_Click(object sender, RoutedEventArgs e)
         => HideCharacter();
 
+    private void RoamCharacterButton_Click(object sender, RoutedEventArgs e)
+    {
+        _roamingEnabled = !_roamingEnabled;
+        UpdateRoamingButton();
+
+        if (_roamingEnabled)
+        {
+            _lastRoamingFrame = DateTime.UtcNow;
+            if (!_roamingTimer.IsEnabled)
+                _roamingTimer.Start();
+            AdvanceRoamingWaypoint();
+            HintText.Text = "Roaming around your desktop";
+        }
+        else
+        {
+            _roamingTimer.Stop();
+            _roamingTarget = new System.Windows.Point(Left, Top);
+            HintText.Text = "Roaming paused";
+        }
+
+        SavePosition();
+    }
+
+    private void UpdateRoamingButton()
+    {
+        if (RoamCharacterButton is null)
+            return;
+
+        RoamCharacterButton.Content = _roamingEnabled ? "PAUSE" : "ROAM";
+        RoamCharacterButton.ToolTip = _roamingEnabled
+            ? "Pause automatic desktop roaming"
+            : "Resume automatic desktop roaming";
+    }
+
+    private int FindNearestRoamingWaypoint()
+    {
+        if (_roamingWaypoints.Count == 0)
+            return -1;
+
+        var nearestIndex = 0;
+        var nearestDistance = double.MaxValue;
+        for (var index = 0; index < _roamingWaypoints.Count; index++)
+        {
+            var waypoint = _roamingWaypoints[index];
+            var dx = waypoint.Left - Left;
+            var dy = waypoint.Top - Top;
+            var distance = (dx * dx) + (dy * dy);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestIndex = index;
+            }
+        }
+        return nearestIndex;
+    }
+
+    private void AdvanceRoamingWaypoint()
+    {
+        if (!_roamingEnabled || !IsVisible ||
+            !_state.Equals("Idle", StringComparison.OrdinalIgnoreCase) ||
+            _roamingWaypoints.Count == 0)
+            return;
+
+        _roamingWaypointIndex = (_roamingWaypointIndex + 1) % _roamingWaypoints.Count;
+        var next = _roamingWaypoints[_roamingWaypointIndex];
+        _roamingTarget = new System.Windows.Point(next.Left, next.Top);
+        HintText.Text = "Roaming around your desktop";
+        _lastRoamingFrame = DateTime.UtcNow;
+    }
+
+    private void MoveTowardRoamingTarget()
+    {
+        var now = DateTime.UtcNow;
+        var deltaSeconds = Math.Clamp((now - _lastRoamingFrame).TotalSeconds, 0, 0.15);
+        _lastRoamingFrame = now;
+        if (!_roamingEnabled || !IsVisible ||
+            !_state.Equals("Idle", StringComparison.OrdinalIgnoreCase) || deltaSeconds <= 0)
+            return;
+
+        var easing = 1 - Math.Exp(-deltaSeconds / 3.8);
+        var dx = _roamingTarget.X - Left;
+        var dy = _roamingTarget.Y - Top;
+        if (Math.Abs(dx) < 1.0 && Math.Abs(dy) < 1.0)
+        {
+            Left = _roamingTarget.X;
+            Top = _roamingTarget.Y;
+            return;
+        }
+
+        Left += dx * easing;
+        Top += dy * easing;
+        ClampToVirtualDesktop();
+    }
+
     private void AnimateCharacter(object? sender, EventArgs e)
     {
+        MoveTowardRoamingTarget();
         var elapsed = (DateTime.UtcNow - _animationStart).TotalSeconds;
         var phase = elapsed * Math.PI * 2;
         var isSpeaking = _state.Equals("Speaking", StringComparison.OrdinalIgnoreCase);
