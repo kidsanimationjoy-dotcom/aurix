@@ -162,9 +162,23 @@ public static class AiDesktopCommandParser
             "Windows Terminal" => new[] { "Windows Terminal", "Terminal" },
             "Discord" => new[] { "Discord" },
             "Spotify" => new[] { "Spotify" },
+            "Settings" => new[] { "Settings", "Windows Settings" },
+            "Task Manager" => new[] { "Task Manager" },
+            "Snipping Tool" => new[] { "Snipping Tool" },
+            "Visual Studio Code" => new[] { "Visual Studio Code", "VS Code", "Code" },
+            "Microsoft Word" => new[] { "Microsoft Word", "Word" },
+            "Microsoft Excel" => new[] { "Microsoft Excel", "Excel" },
+            "PowerPoint" => new[] { "PowerPoint", "Microsoft PowerPoint" },
+            "Firefox" => new[] { "Firefox" },
+            "Brave" => new[] { "Brave" },
+            "VLC" => new[] { "VLC" },
+            "OBS Studio" => new[] { "OBS Studio", "OBS" },
+            "Zoom" => new[] { "Zoom" },
+            "Microsoft Teams" => new[] { "Microsoft Teams", "Teams" },
+            "Photos" => new[] { "Photos" },
             _ when displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) =>
                 new[] { displayName["window:".Length..].Trim() },
-            _ => Array.Empty<string>()
+            _ => new[] { displayName }
         };
 
     private static bool HasNegationBeforeAction(string userPrompt, int actionIndex)
