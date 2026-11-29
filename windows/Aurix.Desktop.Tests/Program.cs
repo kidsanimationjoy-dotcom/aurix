@@ -297,6 +297,24 @@ var settingsLaunch = AiDesktopCommandParser.Parse(
 Check("Windows Settings can be launched through its registered URI",
     settingsLaunch.Plan?.Steps.Single().Executable == "ms-settings:");
 
+var browserNavigation = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open example.com","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"https://example.com"}]}""",
+    "Open https://example.com in Chrome");
+Check("explicit user-supplied website navigation is accepted",
+    browserNavigation.Plan?.Steps.Single().Kind == DesktopTaskStepKind.NavigateBrowser &&
+    browserNavigation.Plan.Steps[0].TargetApp == "Google Chrome" &&
+    browserNavigation.Plan.Steps[0].InputText == "https://example.com/");
+
+Reject("browser navigation cannot invent an unrelated destination",
+    """{"type":"desktop_plan","summary":"Open another site","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"https://evil.example"}]}""",
+    "Open example.com in Chrome");
+Reject("browser navigation rejects non-web URL schemes",
+    """{"type":"desktop_plan","summary":"Open local file","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"file:///C:/Windows/win.ini"}]}""",
+    "Open file:///C:/Windows/win.ini in Chrome");
+Reject("browser navigation rejects loopback destinations",
+    """{"type":"desktop_plan","summary":"Open local service","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"http://127.0.0.1:4317"}]}""",
+    "Open http://127.0.0.1:4317 in Chrome");
+
 var observedControlPlan = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Open advanced display","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
     "Open the advanced display section in the visible Settings window",
