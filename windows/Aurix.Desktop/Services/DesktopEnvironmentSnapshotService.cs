@@ -111,7 +111,7 @@ public sealed record DesktopEnvironmentSnapshot(IReadOnlyList<ObservedDesktopWin
             else if (windowLimit > 0)
                 windowLimit--;
             else
-                return "{\\"trust\\":\\"Observation omitted because the size limit was reached.\\",\\"windows\\":[]}"; 
+                return JsonSerializer.Serialize(new { trust = "Observation omitted because the size limit was reached.", windows = Array.Empty<object>() });
         }
     }
 }
