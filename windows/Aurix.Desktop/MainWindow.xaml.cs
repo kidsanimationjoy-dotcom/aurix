@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Speech.Synthesis;
 using System.Windows;
 using System.Windows.Input;
@@ -983,10 +984,15 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
                     throw new InvalidOperationException("Codex backup is not ready. Pair the companion, prepare and verify its sandbox, and complete official Codex sign-in.");
             }
 
-            if (!useOpenJarvis && !useOllama)
+            var needsDesktopObservation = Regex.IsMatch(
+                prompt,
+                @"\b(open|launch|start|close|click|press|select|activate|toggle|turn on|turn off|enable|disable|change|adjust|use|type|enter|write|draft|compose|search|find|look up|save|scroll|switch|move|copy|rename|organize|inspect|show|control|read|create)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+            if (needsDesktopObservation && !useOpenJarvis && !useOllama)
             {
                 var contextConsent = System.Windows.MessageBox.Show(
-                    "AURIX can inspect the visible window titles and accessible control labels to plan this task. These labels will be shared with the connected Codex provider. AURIX will not include screenshots, document contents, field values, passwords or microphone audio. Continue?",
+                    "AURIX can inspect visible window titles and accessible control labels for this computer task. These labels will be shared with the connected Codex provider. It will not include screenshots, document contents, field values, passwords or microphone audio. Continue?",
                     "Approve desktop context sharing",
                     System.Windows.MessageBoxButton.YesNo,
                     System.Windows.MessageBoxImage.Information);
@@ -994,10 +1000,9 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
                     throw new InvalidOperationException("Desktop context sharing was declined. No window or control information was sent.");
             }
 
-            TaskOutputText.Text = "Observing visible windows and accessible controls (labels only)…";
-            var desktopSnapshot = await Task.Run(
-                () => DesktopEnvironmentSnapshotService.Capture(cancellationToken),
-                cancellationToken);
+            var desktopSnapshot = needsDesktopObservation
+                ? await Task.Run(() => DesktopEnvironmentSnapshotService.Capture(cancellationToken), cancellationToken)
+                : new DesktopEnvironmentSnapshot(Array.Empty<ObservedDesktopWindow>());
             cancellationToken.ThrowIfCancellationRequested();
             if (!_taskRuns.IsCurrent(taskRun))
                 return;
