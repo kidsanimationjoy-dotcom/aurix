@@ -656,6 +656,23 @@ public static class AiDesktopCommandParser
                     TargetApp: app.DisplayName,
                     TargetName: shortcut);
             }
+            case "navigate_browser":
+            {
+                RequireOnlyProperties(item, "kind", "app", "url");
+                var app = ResolveApp(RequiredString(item, "app", 1, 80));
+                if (app.DisplayName is not ("Microsoft Edge" or "Google Chrome" or "Firefox" or "Brave"))
+                    throw new InvalidOperationException("AURIX can navigate only in Microsoft Edge, Google Chrome, Firefox or Brave.");
+                var urlText = RequiredString(item, "url", 8, 2_048).Trim();
+                if (!TryValidateUserSuppliedWebUrl(urlText, userPrompt, out var safeUrl))
+                    throw new InvalidOperationException("AURIX can open only an HTTP or HTTPS address or domain that appears in your latest instruction. It cannot invent a destination or use embedded credentials.");
+                if (!HasDesktopActionIntent(userPrompt, "open", "navigate", "go to", "visit", "browse"))
+                    throw new InvalidOperationException("AURIX requires a clear request to open or visit the supplied website.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.NavigateBrowser,
+                    "Open " + safeUrl.Host + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    InputText: safeUrl.AbsoluteUri);
+            }
             case "type_text":
             {
                 RequireOnlyProperties(item, "kind", "app", "control", "text");
@@ -680,6 +697,37 @@ public static class AiDesktopCommandParser
         }
     }
 
+
+    private static bool TryValidateUserSuppliedWebUrl(string value, string userPrompt, out Uri safeUri)
+    {
+        safeUri = new Uri("https://invalid.invalid");
+        if (value.Length > 2_048 ||
+            !Uri.TryCreate(value, UriKind.Absolute, out var parsed) ||
+            (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(parsed.Host) ||
+            !string.IsNullOrEmpty(parsed.UserInfo) ||
+            parsed.IsLoopback)
+            return false;
+
+        var host = parsed.IdnHost;
+        var hostWithoutWww = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            ? host[4..]
+            : host;
+        var exactUrlWasSupplied =
+            userPrompt.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+            userPrompt.Contains(parsed.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+            userPrompt.Contains(host + parsed.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+        var domainOnlyWasSupplied =
+            parsed.AbsolutePath == "/" && parsed.Query.Length == 0 && parsed.Fragment.Length == 0 &&
+            (userPrompt.Contains(host, StringComparison.OrdinalIgnoreCase) ||
+             userPrompt.Contains(hostWithoutWww, StringComparison.OrdinalIgnoreCase));
+
+        if (!exactUrlWasSupplied && !domainOnlyWasSupplied)
+            return false;
+
+        safeUri = parsed;
+        return true;
+    }
 
     private static bool ExplicitlyNamedWindowTarget(string displayName, string userPrompt)
     {
