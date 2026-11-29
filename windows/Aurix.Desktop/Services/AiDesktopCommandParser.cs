@@ -139,6 +139,12 @@ public static class AiDesktopCommandParser
             "CTRL+X" => new[] { "cut" },
             "CTRL+W" => new[] { "close this tab", "close the tab" },
             "CTRL+T" => new[] { "new tab", "open a new tab" },
+            "PAGEUP" => new[] { "scroll up", "page up" },
+            "PAGEDOWN" => new[] { "scroll down", "page down" },
+            "HOME" => new[] { "go to the top", "jump to top" },
+            "END" => new[] { "go to the bottom", "jump to bottom" },
+            "CTRL+HOME" => new[] { "go to the beginning", "go to the start of the document" },
+            "CTRL+END" => new[] { "go to the end", "go to the bottom of the document" },
             _ => Array.Empty<string>()
         };
         return intent.Length > 0 && HasDesktopActionIntent(prompt, intent);
