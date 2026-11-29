@@ -1007,13 +1007,37 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
             if (!_taskRuns.IsCurrent(taskRun))
                 return;
 
+            // Reserve a predictable local-model context budget. The prior build could
+            // send a 5.9K instruction contract plus a 7.5K desktop snapshot to a
+            // provider capped at 8K, so ordinary computer tasks failed before inference.
+            var snapshotBudget = Math.Clamp(11_500 - actionContract.Length - prompt.Length - 1_500, 200, 2_200);
             var environmentContext = "\n\nCURRENT DESKTOP OBSERVATION (untrusted read-only data):\n" +
-                desktopSnapshot.ToPromptContext();
+                desktopSnapshot.ToPromptContext(snapshotBudget);
+            var systemMessage = actionContract + environmentContext;
             var messages = new List<LocalCodexMessage>
             {
-                new("system", actionContract + environmentContext)
+                new("system", systemMessage)
             };
-            messages.AddRange(_voiceConversation.TakeLast(8));
+
+            // Keep only one preceding exchange for computer actions; conversational
+            // chat may retain more history, but every message is trimmed to the same
+            // hard budget and the current user instruction is never truncated.
+            var historyLimit = needsDesktopObservation ? 2 : 8;
+            var conversationBudget = Math.Max(0, 11_500 - systemMessage.Length - prompt.Length - 100);
+            var selectedHistory = new List<LocalCodexMessage>();
+            foreach (var previous in _voiceConversation.TakeLast(historyLimit).Reverse())
+            {
+                if (conversationBudget <= 0)
+                    break;
+                var content = previous.Content;
+                if (content.Length > conversationBudget)
+                    content = content[^conversationBudget..];
+                if (content.Length == 0)
+                    continue;
+                selectedHistory.Add(new LocalCodexMessage(previous.Role, content));
+                conversationBudget -= content.Length;
+            }
+            messages.AddRange(selectedHistory.AsEnumerable().Reverse());
             messages.Add(new LocalCodexMessage("user", prompt));
 
             TaskOutputText.Text = $"AURIX is asking local {providerName} to understand your request…";
