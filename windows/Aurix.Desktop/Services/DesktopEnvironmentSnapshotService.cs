@@ -79,10 +79,10 @@ public sealed record DesktopEnvironmentSnapshot(IReadOnlyList<ObservedDesktopWin
         return values.Length == 1 ? values[0] : null;
     }
 
-    public string ToPromptContext(int maximumCharacters = 7_500)
+    public string ToPromptContext(int maximumCharacters = 2_200)
     {
-        var controlLimit = 16;
-        var windowLimit = Windows.Count;
+        var controlLimit = 10;
+        var windowLimit = Math.Min(Windows.Count, 5);
         while (true)
         {
             var payload = new
