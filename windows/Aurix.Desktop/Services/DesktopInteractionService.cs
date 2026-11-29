@@ -40,7 +40,13 @@ public static class DesktopInteractionService
             ["CTRL+R"] = "^r",
             ["CTRL+L"] = "^l",
             ["F5"] = "{F5}",
-            ["ESC"] = "{ESC}"
+            ["ESC"] = "{ESC}",
+            ["PAGEUP"] = "{PGUP}",
+            ["PAGEDOWN"] = "{PGDN}",
+            ["HOME"] = "{HOME}",
+            ["END"] = "{END}",
+            ["CTRL+HOME"] = "^{HOME}",
+            ["CTRL+END"] = "^{END}"
         };
     private sealed record TargetWindow(AutomationElement Element, string Title, string ProcessName, int ProcessId);
 
