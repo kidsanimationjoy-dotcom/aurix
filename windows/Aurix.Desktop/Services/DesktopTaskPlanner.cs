@@ -11,6 +11,7 @@ public enum DesktopTaskStepKind
     ClickButton,
     ActivateControl,
     PressShortcut,
+    NavigateBrowser,
     TypeText,
     CreateTextFile,
     ListTextFiles,
