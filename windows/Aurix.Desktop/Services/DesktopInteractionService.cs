@@ -300,7 +300,7 @@ public static class DesktopInteractionService
             return new(false, "AURIX accepts only a normal HTTP or HTTPS website address without embedded credentials or local loopback destinations.");
 
         cancellationToken.ThrowIfCancellationRequested();
-        var prompt = $"Approve opening this website?\\n\\nBrowser: {browser.DisplayName}\\nDestination: {uri.AbsoluteUri}\\n\\nAURIX will open the address only. It will not enter credentials, submit forms, download files or make purchases.";
+        var prompt = $"Approve opening this website?\n\nBrowser: {browser.DisplayName}\nDestination: {uri.AbsoluteUri}\n\nAURIX will open the address only. It will not enter credentials, submit forms, download files or make purchases.";
         if (requestApproval is null || !requestApproval(prompt))
             return new(false, "Website navigation was declined. No address was opened.");
 
