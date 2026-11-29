@@ -37,7 +37,7 @@ void Reject(string name, string json, string userPrompt)
     }
 }
 
-void Reject(string name, string json, string userPrompt, DesktopEnvironmentSnapshot environment)
+void RejectWithEnvironment(string name, string json, string userPrompt, DesktopEnvironmentSnapshot environment)
 {
     try
     {
@@ -282,17 +282,17 @@ var draftedTextPlan = AiDesktopCommandParser.Parse(
 Check("AI may prepare draft text for an observed editor when user asks to draft",
     draftedTextPlan.Plan?.Steps.Single().InputText == "Hello. Here is the draft you requested.");
 
-Reject("AI cannot target a control absent from the desktop observation",
+RejectWithEnvironment("AI cannot target a control absent from the desktop observation",
     """{"type":"desktop_plan","summary":"Open settings item","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Unknown control"}]}""",
     "Open the advanced display section in the visible Settings window",
     observedDesktop);
 
-Reject("AI cannot target a window absent from the desktop observation",
+RejectWithEnvironment("AI cannot target a window absent from the desktop observation",
     """{"type":"desktop_plan","summary":"Open unknown window item","steps":[{"kind":"activate_control","app":"window:Not Observed","control":"Advanced display"}]}""",
     "Open the advanced display section",
     observedDesktop);
 
-Reject("AI cannot fill a sensitive observed field",
+RejectWithEnvironment("AI cannot fill a sensitive observed field",
     """{"type":"desktop_plan","summary":"Enter secret","steps":[{"kind":"type_text","app":"Notepad","control":"Password","text":"1234"}]}""",
     "Enter 1234 into the password field in Notepad",
     new DesktopEnvironmentSnapshot(new[]
