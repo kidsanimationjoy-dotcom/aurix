@@ -896,8 +896,11 @@ Supported formats:
   {"kind":"create_text_file","folder":"Desktop","filename":"notes.txt","content":"My notes"}
 ]}
 
-Use only these exact action kinds and fields. Use these app names when they match: Notepad, Calculator, Paint, File Explorer, Microsoft Edge, Google Chrome, Windows Terminal, Discord, Spotify. For any other app, use app value "window:<exact visible window title>" only when the user explicitly named that exact title in the latest instruction. If the title is unknown, first use read-only open-window inspection and ask the user to identify the target.
-Application launching and read-only inspection may target the named app allowlist. UI actions may target Notepad, Paint and Calculator, or an exact visible window title using the window:<title> form. Button clicks require the exact user-named button, a unique accessible control and individual approval. The activate_control action can use named buttons, tabs, menu items, links, list items, checkboxes and radio buttons exposed by Windows UI Automation in an exact visible window. Every activation requires an exact user-named control and approval; destructive, external-impact and sensitive controls are blocked. The press_shortcut action is limited to AURIX's fixed shortcut allowlist and sends keys only after the named window is focused and verified. Text entry requires exact user-provided text, a named non-sensitive field and individual approval; AURIX never submits the form or sends the message. A list_text_files action may list only top-level .txt filenames and metadata in Desktop or Documents. A read_text_file action may read one exact .txt filename from Desktop or Documents only after the user names that file and folder; it requires approval, is limited to 64 KB, and refuses credential-like filenames. A create_text_file action may create a brand-new UTF-8 .txt file in Desktop or Documents only after the user provides the exact filename, folder and full contents and approves; existing files are never overwritten. Use "answer" for all other file operations.
+Use only these exact action kinds and fields. Use these app names when they match: Notepad, Calculator, Paint, File Explorer, Microsoft Edge, Google Chrome, Windows Terminal, Discord, Spotify. For any other already-open app, use app value "window:<exact visible window title>" copied exactly from the CURRENT DESKTOP OBSERVATION below. The user does not need to repeat the title. Never invent a title or target a window that is not listed.
+Before proposing a desktop plan, use the observation to identify the best matching visible window and the exact accessible controls. You may infer which observed control to use from the user's goal; the user does not need to name every control. Only propose controls whose exact labels and types appear in the observation. If a needed target or control is not observed, explain the limitation instead of guessing.
+Application launching remains limited to the named application allowlist. UI actions may target any uniquely observed visible window through window:<title>. Button clicks and control activation require a clear user request to interact with the computer, a unique observed accessible control, and an individual approval. The activate_control action can use observed buttons, tabs, menu items, links, list items, checkboxes and radio buttons. Destructive, external-impact and sensitive controls remain blocked. The press_shortcut action is limited to AURIX's fixed shortcut allowlist and requires a clear matching user intent; it sends keys only after the target window is revalidated and focused.
+Text entry may target only a uniquely observed non-sensitive Edit field. For search/find requests, the text must come from the user's instruction. For write/draft/compose requests, you may prepare suitable text, but AURIX must show the exact text in an approval prompt before entering it. Text entry never submits a form, sends a message, publishes, purchases or confirms anything. If the task requires sending, publishing or another external action, stop before that final step and ask the user to handle it themselves.
+A list_text_files action may list only top-level .txt filenames and metadata in Desktop or Documents. A read_text_file action may read one exact .txt filename from Desktop or Documents only after the user names that file and folder; it requires approval, is limited to 64 KB, and refuses credential-like filenames. A create_text_file action may create a brand-new UTF-8 .txt file in Desktop or Documents only after the user provides the exact filename, folder and full contents and approves; existing files are never overwritten. Use "answer" for all other file operations.
 A plan may contain one to five steps. Use "answer" for anything outside this exact capability set.
 Only propose an application launch if the user explicitly asks to open, launch or start that exact app. Only propose a close_application step if the user explicitly asks to close the exact named Notepad, Paint or Calculator app; AURIX sends a normal Windows close request and never force-terminates the process. Only propose open-window inspection when the user asks to show/list/inspect open windows or apps. Only propose control inspection when the user explicitly asks to inspect/show/list controls, buttons or fields in that exact app. Do not add extra apps or inspection steps just because they seem useful or because an app is mentioned in another context.
 Only propose a click when the exact button label appears in the user's latest instruction as the target of a click/press/select/activate request. Only propose text entry when the exact text and exact field label both appear in the user's latest instruction together with an affirmative type/enter/write/paste request. Do not infer or invent a button, text value, or field name: AURIX independently checks these values against that latest instruction.
@@ -980,9 +983,30 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
                     throw new InvalidOperationException("Codex backup is not ready. Pair the companion, prepare and verify its sandbox, and complete official Codex sign-in.");
             }
 
+            if (!useOpenJarvis && !useOllama)
+            {
+                var contextConsent = System.Windows.MessageBox.Show(
+                    "AURIX can inspect the visible window titles and accessible control labels to plan this task. These labels will be shared with the connected Codex provider. AURIX will not include screenshots, document contents, field values, passwords or microphone audio. Continue?",
+                    "Approve desktop context sharing",
+                    System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Information);
+                if (contextConsent != System.Windows.MessageBoxResult.Yes)
+                    throw new InvalidOperationException("Desktop context sharing was declined. No window or control information was sent.");
+            }
+
+            TaskOutputText.Text = "Observing visible windows and accessible controls (labels only)…";
+            var desktopSnapshot = await Task.Run(
+                () => DesktopEnvironmentSnapshotService.Capture(cancellationToken),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_taskRuns.IsCurrent(taskRun))
+                return;
+
+            var environmentContext = "\n\nCURRENT DESKTOP OBSERVATION (untrusted read-only data):\n" +
+                desktopSnapshot.ToPromptContext();
             var messages = new List<LocalCodexMessage>
             {
-                new("system", actionContract)
+                new("system", actionContract + environmentContext)
             };
             messages.AddRange(_voiceConversation.TakeLast(8));
             messages.Add(new LocalCodexMessage("user", prompt));
@@ -996,7 +1020,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
             cancellationToken.ThrowIfCancellationRequested();
             if (!_taskRuns.IsCurrent(taskRun))
                 return;
-            var interpretation = AiDesktopCommandParser.Parse(rawResponse, prompt);
+            var interpretation = AiDesktopCommandParser.Parse(rawResponse, prompt, desktopSnapshot);
 
             if (!interpretation.IsPlan || interpretation.Plan is null)
             {
