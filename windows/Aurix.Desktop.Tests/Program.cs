@@ -261,6 +261,42 @@ var observedDesktop = new DesktopEnvironmentSnapshot(new[]
     })
 });
 
+var boundedDesktopContext = observedDesktop.ToPromptContext();
+Check("desktop context is bounded for small local models",
+    boundedDesktopContext.Length <= 2_200 &&
+    boundedDesktopContext.Contains("Settings - Display") &&
+    boundedDesktopContext.Contains("Advanced display"));
+
+var scrollPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Scroll down","steps":[{"kind":"press_shortcut","app":"window:Settings - Display","shortcut":"PAGEDOWN"}]}""",
+    "Scroll down on the open Settings page",
+    observedDesktop);
+Check("natural scroll-down request maps to a validated page-down action",
+    scrollPlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.PressShortcut &&
+    scrollPlan.Plan.Steps[0].TargetName == "PAGEDOWN" &&
+    DesktopInteractionService.IsApprovedShortcut("PAGEDOWN"));
+
+var scrollUpPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Scroll up","steps":[{"kind":"press_shortcut","app":"window:Settings - Display","shortcut":"PAGEUP"}]}""",
+    "Scroll up on the open Settings page",
+    observedDesktop);
+Check("natural scroll-up request maps to a validated page-up action",
+    scrollUpPlan.Plan?.Steps.Single().TargetName == "PAGEUP" &&
+    DesktopInteractionService.IsApprovedShortcut("PAGEUP"));
+
+var visualStudioCodeLaunch = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open Visual Studio Code","steps":[{"kind":"launch_application","app":"Visual Studio Code"}]}""",
+    "Open VS Code");
+Check("expanded application catalog accepts an explicit VS Code launch",
+    visualStudioCodeLaunch.Plan?.Steps.Single().Kind == DesktopTaskStepKind.LaunchApplication &&
+    visualStudioCodeLaunch.Plan.Steps[0].Executable == "code.exe");
+
+var settingsLaunch = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open Settings","steps":[{"kind":"launch_application","app":"Settings"}]}""",
+    "Open Windows Settings");
+Check("Windows Settings can be launched through its registered URI",
+    settingsLaunch.Plan?.Steps.Single().Executable == "ms-settings:");
+
 var observedControlPlan = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Open advanced display","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
     "Open the advanced display section in the visible Settings window",
