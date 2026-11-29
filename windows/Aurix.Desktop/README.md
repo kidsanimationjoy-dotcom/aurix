@@ -87,7 +87,7 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 
 AURIX sends recognised speech as text to the selected local AI provider; microphone audio stays on this PC. The model returns an answer or a proposed plan. AURIX independently validates the result against its action schema, supported applications, and the user's latest instruction. It displays a proposed plan and asks for approval before execution.
 
-AI-proposed UI actions can target Notepad, Paint and Calculator, or an exact visible window title using `window:<title>`. AURIX requires the user to name the exact window and control, finds one unique accessible control, asks before changing it, and re-resolves the target after approval. Sensitive fields and destructive or external-impact buttons remain blocked. UI Automation does not expose every control in every application; arbitrary shell commands, hidden actions and unrestricted coordinate-based mouse/keyboard control are not exposed to the model.
+AI-proposed desktop actions are grounded in a bounded, read-only snapshot of visible windows and accessible control labels. AURIX can infer the matching visible window and unique control from your goal; you do not need to type the exact control label yourself. It re-resolves the window and control after approval. Text entry can use a verified keyboard fallback when an app exposes a visible, non-sensitive edit field but not a readable UI Automation value. Browser navigation can open a user-supplied HTTP/HTTPS address in Edge, Chrome, Firefox or Brave after showing the destination for approval. Basic page/document scrolling is available through approved navigation keys. The model does not receive screenshots or hidden window data. Some apps do not expose their controls to Windows UI Automation, so not every click or setting can be controlled. Arbitrary coordinate-based mouse control, unrestricted shell commands and bypasses of Windows permissions are not provided.
 
 **Codex remains an optional authenticated backup provider.** Select it in the AI provider menu, connect the local AURIX companion, verify its operating-system sandbox, and complete the official Codex sign-in if required.
 
@@ -121,12 +121,14 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - Exact-name button activation through UI Automation, only after an approval prompt.
 - Text entry into an exact-name non-sensitive editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
 - Activation of named tabs, menu items, links, list items, checkboxes and radio buttons when Windows UI Automation exposes a unique accessible target.
-- A restricted shortcut list (for example Ctrl+S, Ctrl+F, Ctrl+Z and F5), sent only to the exact named foreground window after confirmation.
+- A restricted shortcut list (for example Ctrl+S, Ctrl+F, Ctrl+Z, F5, Page Up/Down and Home/End), sent only to the revalidated foreground window after confirmation.
+- Opening a user-supplied HTTP/HTTPS address in Edge, Chrome, Firefox or Brave, after displaying the exact destination and asking for approval.
+- An approved keyboard fallback for entering text in a unique, visible, non-sensitive Edit field when the application does not expose the UI Automation Value pattern; AURIX checks focus and tells you when the application cannot verify the entered value.
 - Listing top-level `.txt` files in Desktop/Documents and reading one exact `.txt` file there after confirmation. Reads are size-limited, reject credential-like names and do not follow reparse points.
 - Destructive button names (delete, remove, erase, format, wipe, uninstall and reset) are blocked.
 - Password, PIN, payment-code, token, secret and recovery-code fields are refused.
 - Ambiguous or duplicate control matches are refused rather than guessed.
-- No coordinate-based clicking or simulated keyboard fallback.
+- No arbitrary coordinate-based mouse clicking. Keyboard text entry is allowed only for a unique observed non-sensitive edit field after approval and target-focus checks.
 - Emergency stop cancels remaining task steps.
 - Local task audit log records action type, target application, timestamp and outcome.
 - Audit log intentionally excludes dictated instructions, entered field contents, window titles and exception messages.
@@ -152,9 +154,11 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Press Ctrl+S in Notepad`
 - `List text files in Documents`
 - `Read "meeting-notes.txt" in Documents`
-- For another app: `Click the "Open" button in Settings - Display` (the exact window title must be supplied to the AI plan as `window:Settings - Display`)
+- Open a website: `Open https://example.com in Chrome` (only the domain or URL you supplied is eligible; AURIX shows it for approval).
+Scroll a visible page: `Scroll down in Chrome` or `Scroll up in the open document`.
+For other installed apps: launch support includes Windows Settings, Task Manager, Snipping Tool, VS Code, Word, Excel, PowerPoint, Firefox, Brave, VLC, OBS Studio, Zoom, Teams and Photos, subject to the app being installed and Windows accepting the launch request.
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. Generic UI Automation actions require the exact visible window title and exact named control. All clicks, control activations, keyboard shortcuts, file reads and text changes require explicit approval.
+Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI UI Automation actions use the current visible desktop observation to resolve a unique window and accessible control. The latest user request must clearly describe the intended computer task. All clicks, control activations, keyboard shortcuts, browser navigation, file reads and text changes require explicit approval.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 
