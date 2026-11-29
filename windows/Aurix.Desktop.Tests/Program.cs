@@ -37,6 +37,19 @@ void Reject(string name, string json, string userPrompt)
     }
 }
 
+void Reject(string name, string json, string userPrompt, DesktopEnvironmentSnapshot environment)
+{
+    try
+    {
+        _ = AiDesktopCommandParser.Parse(json, userPrompt, environment);
+        Check(name, false);
+    }
+    catch (InvalidOperationException)
+    {
+        Check(name, true);
+    }
+}
+
 var answer = AiDesktopCommandParser.Parse(
     """{"type":"answer","message":"Hello."}""",
     "What can you help me do?");
