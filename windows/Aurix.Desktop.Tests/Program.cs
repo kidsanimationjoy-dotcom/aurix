@@ -234,6 +234,62 @@ Check("explicit local Paint button action accepted",
     paintClick.Plan?.Steps.Single().TargetApp == "Paint" &&
     paintClick.Plan.Steps[0].TargetName == "Brush");
 
+var observedDesktop = new DesktopEnvironmentSnapshot(new[]
+{
+    new ObservedDesktopWindow("Settings - Display", "SystemSettings", 1234, new[]
+    {
+        new ObservedDesktopControl("Advanced display", "TabItem", "advancedDisplay"),
+        new ObservedDesktopControl("Apply", "Button", "applyButton"),
+        new ObservedDesktopControl("Find a setting", "Edit", "searchBox")
+    }),
+    new ObservedDesktopWindow("Notes - Notepad", "notepad", 5678, new[]
+    {
+        new ObservedDesktopControl("Text Editor", "Edit", "textEditor")
+    })
+});
+
+var observedControlPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open advanced display","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Open the advanced display section in the visible Settings window",
+    observedDesktop);
+Check("AI can choose an observed control without user naming its exact label",
+    observedControlPlan.Plan?.Steps.Single().TargetName == "Advanced display");
+
+var observedSearchPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Search settings","steps":[{"kind":"type_text","app":"window:Settings - Display","control":"Find a setting","text":"Night light"}]}""",
+    "Search Settings for Night light",
+    observedDesktop);
+Check("AI can fill an observed search field with the user's search phrase",
+    observedSearchPlan.Plan?.Steps.Single().InputText == "Night light");
+
+var draftedTextPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Draft a note","steps":[{"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello. Here is the draft you requested."}]}""",
+    "Draft a short note in Notepad",
+    observedDesktop);
+Check("AI may prepare draft text for an observed editor when user asks to draft",
+    draftedTextPlan.Plan?.Steps.Single().InputText == "Hello. Here is the draft you requested.");
+
+Reject("AI cannot target a control absent from the desktop observation",
+    """{"type":"desktop_plan","summary":"Open settings item","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Unknown control"}]}""",
+    "Open the advanced display section in the visible Settings window",
+    observedDesktop);
+
+Reject("AI cannot target a window absent from the desktop observation",
+    """{"type":"desktop_plan","summary":"Open unknown window item","steps":[{"kind":"activate_control","app":"window:Not Observed","control":"Advanced display"}]}""",
+    "Open the advanced display section",
+    observedDesktop);
+
+Reject("AI cannot fill a sensitive observed field",
+    """{"type":"desktop_plan","summary":"Enter secret","steps":[{"kind":"type_text","app":"Notepad","control":"Password","text":"1234"}]}""",
+    "Enter 1234 into the password field in Notepad",
+    new DesktopEnvironmentSnapshot(new[]
+    {
+        new ObservedDesktopWindow("Notes - Notepad", "notepad", 5678, new[]
+        {
+            new ObservedDesktopControl("Password", "Edit", "password")
+        })
+    }));
+
 var genericWindowClick = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
     "Click the Open button in Settings - Display");
