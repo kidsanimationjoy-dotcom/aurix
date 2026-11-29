@@ -102,6 +102,18 @@ public static class DesktopTaskRunner
                         hasFailure |= !shortcut.Success;
                         break;
 
+                    case DesktopTaskStepKind.NavigateBrowser:
+                        progress?.Invoke("Preparing the approved website navigation…");
+                        var navigation = DesktopInteractionService.NavigateBrowser(
+                            step.TargetApp ?? string.Empty,
+                            step.InputText ?? string.Empty,
+                            requestApproval,
+                            cancellationToken);
+                        output.Add(navigation.Message);
+                        stepSucceeded = navigation.Success;
+                        hasFailure |= !navigation.Success;
+                        break;
+
                     case DesktopTaskStepKind.TypeText:
                         progress?.Invoke("Locating the requested text field…");
                         var type = DesktopInteractionService.TypeText(
