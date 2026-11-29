@@ -231,8 +231,12 @@ public static class AiDesktopCommandParser
         return action.Success && !HasNegationBeforeAction(userPrompt, action.Index);
     }
 
-    private static bool ExplicitlyRequestedControlInspection(string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedControlInspection(
+        string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+            return environment.ContainsWindow(displayName) &&
+                   HasDesktopActionIntent(userPrompt, "inspect", "show", "list", "examine");
         foreach (var alias in GetApplicationAliases(displayName))
         {
             var escapedAlias = Regex.Escape(alias);
@@ -534,7 +538,7 @@ public static class AiDesktopCommandParser
             {
                 RequireOnlyProperties(item, "kind", "app");
                 var app = ResolveApp(RequiredString(item, "app", 1, 80));
-                if (!ExplicitlyRequestedControlInspection(app.DisplayName, userPrompt))
+                if (!ExplicitlyRequestedControlInspection(app.DisplayName, userPrompt, environment))
                     throw new InvalidOperationException("AURIX refuses to inspect controls unless the user explicitly requested controls in that app.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.InspectControls,
@@ -551,7 +555,7 @@ public static class AiDesktopCommandParser
                 if (ExternalImpactButton.IsMatch(button))
                     throw new InvalidOperationException("AURIX refuses AI-proposed buttons that could send, publish, share, pay, purchase, transfer, order, subscribe or confirm an external action.");
                 if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedButton(button, app.DisplayName, userPrompt, environment))
-                    throw new InvalidOperationException("AURIX refuses to click a button unless the user explicitly named that button in the latest instruction.");
+                    throw new InvalidOperationException("AURIX could not match that button to one unique visible control in the observed window, or the request did not clearly ask for an interaction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.ClickButton,
                     "Click button “" + button + "” in " + app.DisplayName,
@@ -570,7 +574,7 @@ public static class AiDesktopCommandParser
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                     throw new InvalidOperationException("AURIX refuses controls that may be destructive, external-impact or sensitive.");
                 if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedControl(control, app.DisplayName, userPrompt, environment))
-                    throw new InvalidOperationException("AURIX requires the exact control and target window to be named in an explicit activation request.");
+                    throw new InvalidOperationException("AURIX could not match that control to one unique visible control in the observed window, or the request did not clearly ask for an interaction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.ActivateControl,
                     "Activate " + control + " in " + app.DisplayName,
@@ -625,7 +629,7 @@ public static class AiDesktopCommandParser
                 if (!DesktopInteractionService.IsApprovedShortcut(shortcut))
                     throw new InvalidOperationException("AURIX allows only its documented, low-risk keyboard shortcut list.");
                 if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedShortcut(shortcut, app.DisplayName, userPrompt, environment))
-                    throw new InvalidOperationException("AURIX requires the exact keyboard shortcut and target window in an explicit instruction.");
+                    throw new InvalidOperationException("AURIX could not map your request to a supported shortcut for the observed window.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.PressShortcut,
                     "Press " + shortcut + " in " + app.DisplayName,
@@ -643,7 +647,7 @@ public static class AiDesktopCommandParser
                 if (control.Length == 0)
                     throw new InvalidOperationException("The proposed editable field name cannot be blank.");
                 if (!ExplicitlyRequestedTextEntry(control, text, app.DisplayName, userPrompt, environment))
-                    throw new InvalidOperationException("AURIX refuses to enter model-invented text or target an unnamed field. The exact text and field must appear in the latest user instruction.");
+                    throw new InvalidOperationException("AURIX could not match the text to a visible non-sensitive edit field or the request did not clearly ask for text entry. Search terms must come from you; drafted text is previewed for approval.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.TypeText,
                     "Type approved text into “" + control + "” in " + app.DisplayName,
