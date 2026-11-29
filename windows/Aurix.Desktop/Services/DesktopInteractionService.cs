@@ -281,6 +281,47 @@ public static class DesktopInteractionService
         }
     }
 
+    public static DesktopUiActionResult NavigateBrowser(
+        string browserName,
+        string url,
+        Func<string, bool>? requestApproval,
+        CancellationToken cancellationToken)
+    {
+        if (!DesktopTaskPlanner.TryGetApplication(browserName, out var browser) ||
+            browser.DisplayName is not ("Microsoft Edge" or "Google Chrome" or "Firefox" or "Brave"))
+            return new(false, "Choose Microsoft Edge, Google Chrome, Firefox or Brave.");
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            uri.IsLoopback ||
+            uri.AbsoluteUri.Length > 2_048)
+            return new(false, "AURIX accepts only a normal HTTP or HTTPS website address without embedded credentials or local loopback destinations.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var prompt = $"Approve opening this website?\\n\\nBrowser: {browser.DisplayName}\\nDestination: {uri.AbsoluteUri}\\n\\nAURIX will open the address only. It will not enter credentials, submit forms, download files or make purchases.";
+        if (requestApproval is null || !requestApproval(prompt))
+            return new(false, "Website navigation was declined. No address was opened.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = browser.Executable,
+                UseShellExecute = true
+            };
+            startInfo.ArgumentList.Add(uri.AbsoluteUri);
+            using var process = Process.Start(startInfo);
+            return new(true, $"Windows accepted the request to open {uri.Host} in {browser.DisplayName}. AURIX has not assumed that the page finished loading.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or FileNotFoundException)
+        {
+            return new(false, $"AURIX could not open {uri.Host} in {browser.DisplayName}: {ex.Message}");
+        }
+    }
+
     public static bool IsApprovedShortcut(string? shortcut)
         => !string.IsNullOrWhiteSpace(shortcut) && ApprovedShortcuts.ContainsKey(NormalizeShortcut(shortcut));
 
