@@ -987,7 +987,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
 
             var needsDesktopObservation = Regex.IsMatch(
                 prompt,
-                @"\b(open|launch|start|close|click|press|select|activate|toggle|turn on|turn off|enable|disable|change|adjust|use|type|enter|write|draft|compose|search|find|look up|save|scroll|switch|move|copy|rename|organize|inspect|show|control|read|create)\b",
+                @"\b(open|launch|start|close|click|press|select|activate|toggle|turn on|turn off|enable|disable|change|adjust|use|type|enter|write|draft|compose|search|find|look up|save|scroll|switch|move|copy|rename|organize|inspect|show|control|read|create|navigate|visit|browse|go to)\b",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
             if (needsDesktopObservation && !useOpenJarvis && !useOllama)
