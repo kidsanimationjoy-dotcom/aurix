@@ -417,21 +417,12 @@ public static class DesktopInteractionService
 
     private static bool TryInvokeControl(AutomationElement control)
     {
-        if (control.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) &&
-            invoke is InvokePattern invokePattern)
-        {
-            invokePattern.Invoke();
-            return true;
-        }
+        if (!control.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) ||
+            invoke is not InvokePattern invokePattern)
+            return false;
 
-        if (control.TryGetCurrentPattern(LegacyIAccessiblePattern.Pattern, out var legacy) &&
-            legacy is LegacyIAccessiblePattern legacyPattern)
-        {
-            legacyPattern.DoDefaultAction();
-            return true;
-        }
-
-        return false;
+        invokePattern.Invoke();
+        return true;
     }
 
     private static DesktopUiActionResult SendTextWithKeyboard(
