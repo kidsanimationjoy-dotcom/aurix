@@ -50,7 +50,29 @@ public static class DesktopTaskPlanner
             ["terminal"] = ("Windows Terminal", "wt.exe", new[] { "WindowsTerminal", "wt" }),
             ["windows terminal"] = ("Windows Terminal", "wt.exe", new[] { "WindowsTerminal", "wt" }),
             ["discord"] = ("Discord", "Discord.exe", new[] { "Discord" }),
-            ["spotify"] = ("Spotify", "Spotify.exe", new[] { "Spotify" })
+            ["spotify"] = ("Spotify", "Spotify.exe", new[] { "Spotify" }),
+            ["settings"] = ("Settings", "ms-settings:", new[] { "SystemSettings" }),
+            ["windows settings"] = ("Settings", "ms-settings:", new[] { "SystemSettings" }),
+            ["task manager"] = ("Task Manager", "taskmgr.exe", new[] { "Taskmgr" }),
+            ["snipping tool"] = ("Snipping Tool", "SnippingTool.exe", new[] { "SnippingTool" }),
+            ["visual studio code"] = ("Visual Studio Code", "code.exe", new[] { "Code" }),
+            ["vs code"] = ("Visual Studio Code", "code.exe", new[] { "Code" }),
+            ["code"] = ("Visual Studio Code", "code.exe", new[] { "Code" }),
+            ["word"] = ("Microsoft Word", "WINWORD.EXE", new[] { "WINWORD" }),
+            ["microsoft word"] = ("Microsoft Word", "WINWORD.EXE", new[] { "WINWORD" }),
+            ["excel"] = ("Microsoft Excel", "EXCEL.EXE", new[] { "EXCEL" }),
+            ["microsoft excel"] = ("Microsoft Excel", "EXCEL.EXE", new[] { "EXCEL" }),
+            ["powerpoint"] = ("PowerPoint", "POWERPNT.EXE", new[] { "POWERPNT" }),
+            ["microsoft powerpoint"] = ("PowerPoint", "POWERPNT.EXE", new[] { "POWERPNT" }),
+            ["firefox"] = ("Firefox", "firefox.exe", new[] { "firefox" }),
+            ["brave"] = ("Brave", "brave.exe", new[] { "brave" }),
+            ["vlc"] = ("VLC", "vlc.exe", new[] { "vlc" }),
+            ["obs"] = ("OBS Studio", "obs64.exe", new[] { "obs64" }),
+            ["obs studio"] = ("OBS Studio", "obs64.exe", new[] { "obs64" }),
+            ["zoom"] = ("Zoom", "Zoom.exe", new[] { "Zoom" }),
+            ["teams"] = ("Microsoft Teams", "ms-teams.exe", new[] { "ms-teams", "Teams" }),
+            ["microsoft teams"] = ("Microsoft Teams", "ms-teams.exe", new[] { "ms-teams", "Teams" }),
+            ["photos"] = ("Photos", "Photos.exe", new[] { "Photos" })
         };
 
     public static DesktopTaskPlan CreatePlan(string? userText)
