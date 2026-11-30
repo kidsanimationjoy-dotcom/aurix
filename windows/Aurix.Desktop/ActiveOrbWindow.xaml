@@ -60,9 +60,9 @@
             <GradientStop Color="#FFFFFFFF" Offset="0"/>
             <GradientStop Color="#FFBDFBFF" Offset="0.12"/>
             <GradientStop Color="#FF70D7FF" Offset="0.32"/>
-            <GradientStop Color="#FF397BFFFF" Offset="0.58"/>
-            <GradientStop Color="#FF3156DFFF" Offset="0.82"/>
-            <GradientStop Color="#FF263FAFFF" Offset="1"/>
+            <GradientStop Color="#FF397BFF" Offset="0.58"/>
+            <GradientStop Color="#FF3156DF" Offset="0.82"/>
+            <GradientStop Color="#FF263FAF" Offset="1"/>
           </RadialGradientBrush>
         </Ellipse.Fill>
         <Ellipse.Effect>
