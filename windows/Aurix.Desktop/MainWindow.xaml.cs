@@ -1138,6 +1138,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
             {
                 TaskOutputText.Text = "AI request or desktop task stopped. Already completed actions are not undone.";
                 ListeningStatusText.Text = "Emergency stop activated.";
+                _handsFreeVoice?.ResumeAfterAssistantResponse();
             }
         }
         catch (Exception ex)
