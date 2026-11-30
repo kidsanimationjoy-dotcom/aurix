@@ -508,6 +508,8 @@ Check("orb switches to thinking after recognised speech",
     VoiceOrbStatusPolicy.Classify("I heard: open Notepad") == VoiceOrbDisposition.Thinking);
 Check("orb closes after command silence timeout",
     VoiceOrbStatusPolicy.Classify("No speech detected within 6 seconds. The orb is closing.") == VoiceOrbDisposition.Hide);
+Check("orb returns to the compact gyroscope after conversation silence",
+    VoiceOrbStatusPolicy.Classify("Conversation ended after silence. Say Hey AURIX to wake me again.") == VoiceOrbDisposition.Hide);
 Check("orb closes when speech cannot be transcribed",
     VoiceOrbStatusPolicy.Classify("I heard speech, but couldn't recognise the instruction clearly.") == VoiceOrbDisposition.Hide);
 Check("orb closes when hands-free is paused",
