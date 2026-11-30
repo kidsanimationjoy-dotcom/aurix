@@ -40,7 +40,8 @@ public static class VoiceOrbStatusPolicy
             message.Contains("timed out", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("stopped", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("paused", StringComparison.OrdinalIgnoreCase) ||
-            message.Contains("microphone was released", StringComparison.OrdinalIgnoreCase))
+            message.Contains("microphone was released", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("conversation ended after silence", StringComparison.OrdinalIgnoreCase))
             return VoiceOrbDisposition.Hide;
 
         return VoiceOrbDisposition.None;
