@@ -2,11 +2,11 @@
 
 This is the native Windows desktop companion for AURIX. It is a real WPF desktop process with a system-tray entry point, not a hosted website.
 
-## Desktop character preview
+## Native AURIX orb
 
-The desktop presence is an full-screen AURIX HUD using the supplied interface artwork, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
+The Windows app now uses `ActiveOrbWindow` as its active companion instead of the older `AnimeCompanionWindow`. The orb is drawn with native WPF shapes and gradients. While waiting for the wake phrase it stays compact near the lower-right corner with two slowly rotating gyroscope rings. On wake it transitions into a blue liquid-light orb, expands its status/answer panel and stays docked to the Windows work area. During thinking and speech, the core and light layers animate at different speeds.
 
-The current mouth movement is a simple speech-reactive animation, not phoneme-accurate lip-sync. Pointer following is a visual gaze cue, not semantic recognition of every object on screen. Roaming and wake animation still need smoothness testing on the target laptop.
+The answer panel displays the latest response. When hands-free is paused or AURIX exits, the orb hides. Its visuals do not provide screen understanding; all desktop inspection and task execution remain in the native Windows services below.
 
 ## AURIX Studio — OBS creator control room
 
@@ -47,7 +47,7 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
 3. AURIX descends from the top of the display and says, **“AURIX is here. What are we working on?”** using the voice selected in Voice Studio.
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
-5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
+5. AURIX can accept follow-up instructions without another wake phrase. It pauses recognition while reasoning and speaking so it does not transcribe its own reply, then listens again. After 15 seconds without speech, it returns to wake-only mode and the compact gyroscope orb remains visible.
 
 You do not need to reopen the control-centre window or press a microphone button for each task. Closing the main window hides the control centre to the tray; the desktop character and an enabled wake-word listener remain active. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process, hides the character and releases the microphone.
 
@@ -103,7 +103,7 @@ Spoken answers are cleaned of Markdown markers, code blocks and raw URLs before 
 
 ## Voice privacy and requirements
 
-The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts one-command dictation after the greeting finishes. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
+The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts continuous local dictation after the greeting finishes. Follow-up utterances are accepted during a short conversation window. AURIX pauses the recognizer while it prepares or speaks a response, then resumes dictation. Fifteen seconds without speech closes the conversation window and restores the narrow wake grammar. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
 
 AURIX itself does not save microphone recordings or send room audio to an AURIX cloud service. The microphone remains active for local wake-word detection while hands-free is enabled. You can pause it from the main window or the tray menu, and exiting AURIX releases it. Windows microphone privacy settings still apply. If an English offline recognizer or microphone device is unavailable, AURIX reports the problem and typed commands remain available.
 
@@ -113,7 +113,7 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 
 - Native WPF desktop window with system-tray Open and Exit actions.
 - Close-to-tray behaviour and optional current-user startup registration.
-- Deterministic, allowlisted launcher for Notepad, Calculator, Paint, File Explorer, Edge, Chrome, Windows Terminal, Discord and Spotify.
+- Deterministic, allowlisted launcher for Notepad, Calculator, Paint, File Explorer, Edge, Chrome, Windows Terminal, Discord, Spotify, Windows Settings, Task Manager, Snipping Tool, VS Code, Word, Excel, PowerPoint, Firefox, Brave, VLC, OBS Studio, Zoom, Teams and Photos.
 - Multi-app launch tasks.
 - Approval-gated normal close requests for Notepad, Paint and Calculator; AURIX never force-terminates an app, and the app may show its own save prompt.
 - Read-only inspection of visible window titles and process names.
@@ -158,7 +158,7 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 Scroll a visible page: `Scroll down in Chrome` or `Scroll up in the open document`.
 For other installed apps: launch support includes Windows Settings, Task Manager, Snipping Tool, VS Code, Word, Excel, PowerPoint, Firefox, Brave, VLC, OBS Studio, Zoom, Teams and Photos, subject to the app being installed and Windows accepting the launch request.
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI UI Automation actions use the current visible desktop observation to resolve a unique window and accessible control. The latest user request must clearly describe the intended computer task. All clicks, control activations, keyboard shortcuts, browser navigation, file reads and text changes require explicit approval.
+Spoken commands begin after one wake phrase and can continue through follow-up utterances until 15 seconds of silence. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI UI Automation actions use the current visible desktop observation to resolve a unique window and accessible control. The latest user request must clearly describe the intended computer task. All clicks, control activations, keyboard shortcuts, browser navigation, file reads and text changes require explicit approval.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 
