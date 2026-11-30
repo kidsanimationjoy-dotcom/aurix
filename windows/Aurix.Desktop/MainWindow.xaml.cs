@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     private readonly LocalOpenJarvisRuntimeService _localOpenJarvisRuntime = new();
     private CancellationTokenSource? _openJarvisStartupCancellation;
     private SpeechSynthesizer? _speechSynthesizer;
-    private AnimeCompanionWindow? _animeCompanion;
+    private ActiveOrbWindow? _activeOrbWindow;
     private bool _microphoneTestRunning;
     private bool _greetingPending;
     private string _companionToken = string.Empty;
@@ -39,7 +39,7 @@ public partial class MainWindow : Window
             ? "Local AI choices: OpenJarvis (primary), Ollama (no API key), or the optional paired Codex backup. Install a local model and start its local service."
             : "OpenJarvis is primary. Ollama is available as a direct local fallback; a saved Codex pairing token is also available as backup.";
         InitializeSpeechSynthesizer();
-        _animeCompanion = new AnimeCompanionWindow();
+        _activeOrbWindow = new ActiveOrbWindow();
         Loaded += async (_, _) =>
         {
             UpdateStartupButton();
@@ -171,8 +171,7 @@ public partial class MainWindow : Window
             (nameof(TaskOutputText), TaskOutputText),
             (nameof(StartupButton), StartupButton),
             (nameof(StreamStudioButton), StreamStudioButton),
-            (nameof(_animeCompanion), _animeCompanion),
-            ("Companion interaction controls", _animeCompanion?.HasRequiredInteractionControls == true ? _animeCompanion : null)
+            (nameof(_activeOrbWindow), _activeOrbWindow)
         };
 
         var missing = required
@@ -267,8 +266,8 @@ public partial class MainWindow : Window
 
     public void ShowCompanionPresence()
     {
-        _animeCompanion ??= new AnimeCompanionWindow();
-        _animeCompanion.SetState("Idle", "Ready when you are");
+        _activeOrbWindow ??= new ActiveOrbWindow();
+        _activeOrbWindow.SetState("Idle", "Say Hey AURIX");
     }
 
     private void ShowCharacterButton_Click(object sender, RoutedEventArgs e)
@@ -281,8 +280,8 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(new Action(() => ShowCompanionCharacter(state, hint)));
             return;
         }
-        _animeCompanion ??= new AnimeCompanionWindow();
-        _animeCompanion.SetState(state, hint);
+        _activeOrbWindow ??= new ActiveOrbWindow();
+        _activeOrbWindow.SetState(state, hint);
     }
 
     private void SetCompanionIdle()
@@ -292,7 +291,15 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(new Action(SetCompanionIdle));
             return;
         }
-        _animeCompanion?.SetState("Idle", "Ready when you are");
+        if (_handsFreeVoice?.IsRunning == true)
+        {
+            _activeOrbWindow ??= new ActiveOrbWindow();
+            _activeOrbWindow.SetState("Idle", "Say Hey AURIX");
+        }
+        else
+        {
+            _activeOrbWindow?.HideOrb();
+        }
     }
 
     private string CurrentCompanionToken()
@@ -575,6 +582,7 @@ public partial class MainWindow : Window
             UpdateHandsFreeUi(
                 true,
                 "HANDS-FREE ACTIVE — say “AURIX” or “Hey AURIX”. No clap needed. Listening stays local.");
+            ShowCompanionCharacter("Idle", "Say Hey AURIX");
         }
         catch (Exception ex)
         {
@@ -674,6 +682,7 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
+            _activeOrbWindow?.SetResponse(string.Empty);
             ShowCompanionCharacter("Arriving", "AURIX is ready for your instruction");
             if (_speechSynthesizer is null)
             {
@@ -713,9 +722,8 @@ public partial class MainWindow : Window
         _handsFreeVoice = null;
         voice?.Dispose();
 
-        // Shutdown must never transition back to Idle: the application may
-        // already have closed this overlay, and SetState would try to Show it.
-        _animeCompanion?.HideCharacter();
+        // Shutdown must never transition back to Idle: the app may already be closing.
+        _activeOrbWindow?.HideOrb();
         UpdateTrayWakeState?.Invoke(false);
     }
 
@@ -1149,8 +1157,16 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
 
     private void SpeakAnswer(string answer)
     {
-        if (_speechSynthesizer is null || string.IsNullOrWhiteSpace(answer))
+        if (string.IsNullOrWhiteSpace(answer))
             return;
+
+        _activeOrbWindow ??= new ActiveOrbWindow();
+        _activeOrbWindow.SetResponse(answer);
+        if (_speechSynthesizer is null)
+        {
+            SetCompanionIdle();
+            return;
+        }
 
         var spoken = SpeechTextFormatter.ToSpeakableText(answer);
         if (spoken.Length == 0)
@@ -1239,9 +1255,9 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         ShutdownHandsFree();
         _taskRuns.CancelCurrent();
         _speechSynthesizer?.SpeakAsyncCancelAll();
-        _animeCompanion?.HideCharacter();
-        _animeCompanion?.Close();
-        _animeCompanion = null;
+        _activeOrbWindow?.HideOrb();
+        _activeOrbWindow?.Close();
+        _activeOrbWindow = null;
         _speechSynthesizer?.Dispose();
         _speechSynthesizer = null;
     }
