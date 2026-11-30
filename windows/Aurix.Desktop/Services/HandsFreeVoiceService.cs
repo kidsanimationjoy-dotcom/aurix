@@ -250,7 +250,8 @@ public sealed class HandsFreeVoiceService : IDisposable
             {
                 _state = ListeningState.Stopped;
                 _disposed = true;
-                _conversationSilenceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                _conversationSilenceTimer?.Dispose();
+                _conversationSilenceTimer = null;
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
@@ -409,7 +410,8 @@ public sealed class HandsFreeVoiceService : IDisposable
             {
                 _disposed = true;
                 _state = ListeningState.Stopped;
-                _conversationSilenceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                _conversationSilenceTimer?.Dispose();
+                _conversationSilenceTimer = null;
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
