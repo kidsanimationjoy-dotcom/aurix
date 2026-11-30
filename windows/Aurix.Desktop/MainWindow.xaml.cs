@@ -108,7 +108,11 @@ public partial class MainWindow : Window
                     _greetingPending = false;
                     _handsFreeVoice?.BeginCommandListeningAfterGreeting();
                 }
-                else SetCompanionIdle();
+                else
+                {
+                    _handsFreeVoice?.ResumeAfterAssistantResponse();
+                    SetCompanionIdle();
+                }
                 return;
             }
             if (_greetingPending)
@@ -117,6 +121,7 @@ public partial class MainWindow : Window
                 _handsFreeVoice?.BeginCommandListeningAfterGreeting();
                 return;
             }
+            _handsFreeVoice?.ResumeAfterAssistantResponse();
             SetCompanionIdle();
         }));
     }
@@ -708,6 +713,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            _handsFreeVoice?.PauseForAssistantResponse();
             ShowCompanionCharacter("Thinking", "Working on your request");
             CommandInput.Text = command;
             CommandInput.CaretIndex = CommandInput.Text.Length;
@@ -852,12 +858,16 @@ public partial class MainWindow : Window
             {
                 TaskOutputText.Text = "Task stopped. Already completed actions are not undone.";
                 ListeningStatusText.Text = "Emergency stop activated.";
+                _handsFreeVoice?.ResumeAfterAssistantResponse();
             }
         }
         catch (Exception ex)
         {
             if (_taskRuns.IsCurrent(taskRun))
+            {
                 TaskOutputText.Text = $"Task failed safely: {ex.Message}";
+                _handsFreeVoice?.ResumeAfterAssistantResponse();
+            }
         }
         finally
         {
@@ -1158,12 +1168,16 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
     private void SpeakAnswer(string answer)
     {
         if (string.IsNullOrWhiteSpace(answer))
+        {
+            _handsFreeVoice?.ResumeAfterAssistantResponse();
             return;
+        }
 
         _activeOrbWindow ??= new ActiveOrbWindow();
         _activeOrbWindow.SetResponse(answer);
         if (_speechSynthesizer is null)
         {
+            _handsFreeVoice?.ResumeAfterAssistantResponse();
             SetCompanionIdle();
             return;
         }
@@ -1171,6 +1185,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         var spoken = SpeechTextFormatter.ToSpeakableText(answer);
         if (spoken.Length == 0)
         {
+            _handsFreeVoice?.ResumeAfterAssistantResponse();
             SetCompanionIdle();
             return;
         }
@@ -1183,6 +1198,7 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         }
         catch
         {
+            _handsFreeVoice?.ResumeAfterAssistantResponse();
             SetCompanionIdle();
             // Text remains available even if Windows has no usable speech voice.
         }
