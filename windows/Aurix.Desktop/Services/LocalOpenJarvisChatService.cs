@@ -92,9 +92,9 @@ public sealed class LocalOpenJarvisChatService
         var total = systemContext.Sum(message => message.content.Length) +
                     dialogue.Sum(message => message.content.Length);
         if (systemContext.Length != 1 || dialogue.Length == 0 ||
-            dialogue[^1].role != "user" || total > 8_000)
+            dialogue[^1].role != "user" || total > 12_000)
             throw new ArgumentException(
-                "OpenJarvis requires AURIX's system contract, a final user message, and no more than 8,000 characters of recent context.");
+                "OpenJarvis requires AURIX's system contract, a final user message, and no more than 12,000 characters of recent context.");
 
         using var models = await SendAsync(HttpMethod.Get, "v1/models", null, cancellationToken);
         using var modelsDoc = await JsonDocument.ParseAsync(

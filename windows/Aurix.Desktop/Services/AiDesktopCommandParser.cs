@@ -19,7 +19,7 @@ public static class AiDesktopCommandParser
         @"\b(delete|remove|erase|format|wipe|uninstall|factory reset|reset device|disable protection)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    public static AiDesktopInterpretation Parse(string response, string userPrompt)
+    public static AiDesktopInterpretation Parse(string response, string userPrompt, DesktopEnvironmentSnapshot? environment = null)
     {
         if (string.IsNullOrWhiteSpace(userPrompt) || userPrompt.Length > 4_000)
             throw new InvalidOperationException("The original user instruction is empty or oversized. No desktop action was taken.");
@@ -79,7 +79,7 @@ public static class AiDesktopCommandParser
 
             var steps = new List<DesktopTaskStep>();
             foreach (var stepElement in stepsElement.EnumerateArray())
-                steps.Add(ParseStep(stepElement, userPrompt));
+                steps.Add(ParseStep(stepElement, userPrompt, environment));
 
             var planSummary = "AI proposal — " + summary + Environment.NewLine +
                 string.Join(Environment.NewLine, steps.Select((step, index) => $"{index + 1}. {step.Description}")) +
@@ -90,6 +90,65 @@ public static class AiDesktopCommandParser
     }
 
 
+
+    private static readonly Regex SensitiveFieldName = new(
+        @"\b(password|passcode|pin|security code|cvv|cvc|card number|one[- ]time|otp|token|secret|recovery code|private key)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static bool IsObservedTarget(string displayName, DesktopEnvironmentSnapshot? environment)
+        => environment is null || environment.ContainsWindow(displayName);
+
+    private static bool HasDesktopActionIntent(string prompt, params string[] verbs)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+            return false;
+
+        var escapedVerbs = string.Join("|", verbs.Select(Regex.Escape));
+        var action = Regex.Match(prompt, @"\b(?:" + escapedVerbs + @")\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!action.Success)
+            return false;
+
+        return !Regex.IsMatch(prompt[..action.Index],
+            @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,80}$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private static bool HasShortcutIntent(string shortcut, string prompt)
+    {
+        var normalized = shortcut.Replace("CONTROL+", "CTRL+", StringComparison.OrdinalIgnoreCase)
+            .Replace(" ", string.Empty).ToUpperInvariant();
+        if (Regex.IsMatch(prompt, @"\b(?:press|use|send|trigger)\b[\s\S]{0,24}" +
+            Regex.Escape(normalized).Replace("\\+", @"\s*\+\s*"),
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return true;
+
+        var intent = normalized switch
+        {
+            "CTRL+S" or "CTRL+SHIFT+S" => new[] { "save" },
+            "CTRL+F" => new[] { "find", "search" },
+            "CTRL+A" => new[] { "select all" },
+            "CTRL+Z" => new[] { "undo" },
+            "CTRL+Y" => new[] { "redo" },
+            "CTRL+P" => new[] { "print" },
+            "CTRL+L" => new[] { "address bar", "location bar", "focus the url" },
+            "F5" or "CTRL+R" => new[] { "refresh", "reload" },
+            "ESC" => new[] { "cancel", "dismiss this dialog" },
+            "CTRL+C" => new[] { "copy" },
+            "CTRL+V" => new[] { "paste" },
+            "CTRL+X" => new[] { "cut" },
+            "CTRL+W" => new[] { "close this tab", "close the tab" },
+            "CTRL+T" => new[] { "new tab", "open a new tab" },
+            "PAGEUP" => new[] { "scroll up", "page up" },
+            "PAGEDOWN" => new[] { "scroll down", "page down" },
+            "HOME" => new[] { "go to the top", "jump to top" },
+            "END" => new[] { "go to the bottom", "jump to bottom" },
+            "CTRL+HOME" => new[] { "go to the beginning", "go to the start of the document" },
+            "CTRL+END" => new[] { "go to the end", "go to the bottom of the document" },
+            _ => Array.Empty<string>()
+        };
+        return intent.Length > 0 && HasDesktopActionIntent(prompt, intent);
+    }
 
     private static string[] GetApplicationAliases(string displayName)
         => displayName switch
@@ -103,9 +162,23 @@ public static class AiDesktopCommandParser
             "Windows Terminal" => new[] { "Windows Terminal", "Terminal" },
             "Discord" => new[] { "Discord" },
             "Spotify" => new[] { "Spotify" },
+            "Settings" => new[] { "Settings", "Windows Settings" },
+            "Task Manager" => new[] { "Task Manager" },
+            "Snipping Tool" => new[] { "Snipping Tool" },
+            "Visual Studio Code" => new[] { "Visual Studio Code", "VS Code", "Code" },
+            "Microsoft Word" => new[] { "Microsoft Word", "Word" },
+            "Microsoft Excel" => new[] { "Microsoft Excel", "Excel" },
+            "PowerPoint" => new[] { "PowerPoint", "Microsoft PowerPoint" },
+            "Firefox" => new[] { "Firefox" },
+            "Brave" => new[] { "Brave" },
+            "VLC" => new[] { "VLC" },
+            "OBS Studio" => new[] { "OBS Studio", "OBS" },
+            "Zoom" => new[] { "Zoom" },
+            "Microsoft Teams" => new[] { "Microsoft Teams", "Teams" },
+            "Photos" => new[] { "Photos" },
             _ when displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase) =>
                 new[] { displayName["window:".Length..].Trim() },
-            _ => Array.Empty<string>()
+            _ => new[] { displayName }
         };
 
     private static bool HasNegationBeforeAction(string userPrompt, int actionIndex)
@@ -178,8 +251,12 @@ public static class AiDesktopCommandParser
         return action.Success && !HasNegationBeforeAction(userPrompt, action.Index);
     }
 
-    private static bool ExplicitlyRequestedControlInspection(string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedControlInspection(
+        string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+            return environment.ContainsWindow(displayName) &&
+                   HasDesktopActionIntent(userPrompt, "inspect", "show", "list", "examine");
         foreach (var alias in GetApplicationAliases(displayName))
         {
             var escapedAlias = Regex.Escape(alias);
@@ -200,8 +277,13 @@ public static class AiDesktopCommandParser
         return false;
     }
 
-    private static bool ExplicitlyRequestedButton(string button, string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedButton(
+        string button, string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+            return environment.ContainsControl(displayName, button, "Button") &&
+                   HasDesktopActionIntent(userPrompt, "click", "press", "activate", "select", "open");
+
         var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
         if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
             return false;
@@ -230,8 +312,13 @@ public static class AiDesktopCommandParser
     }
 
 
-    private static bool ExplicitlyRequestedShortcut(string shortcut, string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedShortcut(
+        string shortcut, string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+            return environment.ContainsWindow(displayName) &&
+                   HasShortcutIntent(shortcut, userPrompt);
+
         if (displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase))
         {
             if (!ExplicitlyNamedWindowTarget(displayName, userPrompt))
@@ -253,8 +340,16 @@ public static class AiDesktopCommandParser
             Regex.IsMatch(userPrompt, @"\b(?:press|use|send|trigger)\b",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
-    private static bool ExplicitlyRequestedControl(string control, string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedControl(
+        string control, string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+            return environment.ContainsControl(displayName, control,
+                       "Button", "MenuItem", "Hyperlink", "TabItem", "ListItem", "CheckBox", "RadioButton") &&
+                   HasDesktopActionIntent(userPrompt, "open", "go to", "navigate", "activate", "click",
+                       "press", "select", "choose", "toggle", "check", "uncheck", "turn on", "turn off",
+                       "enable", "disable", "change", "adjust", "use");
+
         var isExactWindow = displayName.StartsWith("window:", StringComparison.OrdinalIgnoreCase);
         if (!isExactWindow && displayName is not ("Notepad" or "Paint" or "Calculator"))
             return false;
@@ -297,8 +392,35 @@ public static class AiDesktopCommandParser
         return Regex.IsMatch(userPrompt, pattern, RegexOptions.CultureInvariant);
     }
 
-    private static bool ExplicitlyRequestedTextEntry(string control, string text, string displayName, string userPrompt)
+    private static bool ExplicitlyRequestedTextEntry(
+        string control, string text, string displayName, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
+        if (environment is not null)
+        {
+            if (SensitiveFieldName.IsMatch(control) ||
+                !environment.ContainsControl(displayName, control, "Edit") ||
+                !HasDesktopActionIntent(userPrompt, "type", "enter", "write", "paste", "fill",
+                    "put", "insert", "replace", "search", "find", "look up", "draft", "compose"))
+                return false;
+
+            // Search terms must come from the user. Longer text may be drafted by
+            // the model only when the user explicitly requested writing/composition;
+            // the complete text is previewed before it is entered and is never submitted.
+            var isComposition = HasDesktopActionIntent(userPrompt, "write", "draft", "compose");
+            var isSearch = HasDesktopActionIntent(userPrompt, "search", "find", "look up");
+            var containsUserText = userPrompt.Contains(text, StringComparison.OrdinalIgnoreCase);
+            if (isSearch && !containsUserText)
+                return false;
+            if (!isComposition && !containsUserText)
+                return false;
+            if (Regex.IsMatch(userPrompt,
+                @"\b(?:don't|do not|never|avoid|shouldn't|should not|can't|cannot|must not)\b[\s\S]{0,60}\b(?:type|enter|write|paste|fill|search|draft|compose)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                return false;
+
+            return text.Length > 0 && text.Length <= 1_000;
+        }
+
         if (!ContainsExactTextValue(text, userPrompt))
             return false;
 
@@ -393,7 +515,7 @@ public static class AiDesktopCommandParser
         return false;
     }
 
-    private static DesktopTaskStep ParseStep(JsonElement item, string userPrompt)
+    private static DesktopTaskStep ParseStep(JsonElement item, string userPrompt, DesktopEnvironmentSnapshot? environment)
     {
         if (item.ValueKind != JsonValueKind.Object)
             throw new InvalidOperationException("A proposed desktop step is not an object.");
@@ -436,7 +558,7 @@ public static class AiDesktopCommandParser
             {
                 RequireOnlyProperties(item, "kind", "app");
                 var app = ResolveApp(RequiredString(item, "app", 1, 80));
-                if (!ExplicitlyRequestedControlInspection(app.DisplayName, userPrompt))
+                if (!ExplicitlyRequestedControlInspection(app.DisplayName, userPrompt, environment))
                     throw new InvalidOperationException("AURIX refuses to inspect controls unless the user explicitly requested controls in that app.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.InspectControls,
@@ -452,8 +574,8 @@ public static class AiDesktopCommandParser
                     throw new InvalidOperationException("The proposed button name cannot be blank.");
                 if (ExternalImpactButton.IsMatch(button))
                     throw new InvalidOperationException("AURIX refuses AI-proposed buttons that could send, publish, share, pay, purchase, transfer, order, subscribe or confirm an external action.");
-                if (!ExplicitlyRequestedButton(button, app.DisplayName, userPrompt))
-                    throw new InvalidOperationException("AURIX refuses to click a button unless the user explicitly named that button in the latest instruction.");
+                if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedButton(button, app.DisplayName, userPrompt, environment))
+                    throw new InvalidOperationException("AURIX could not match that button to one unique visible control in the observed window, or the request did not clearly ask for an interaction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.ClickButton,
                     "Click button “" + button + "” in " + app.DisplayName,
@@ -471,8 +593,8 @@ public static class AiDesktopCommandParser
                     Regex.IsMatch(control, @"\b(password|passcode|pin|security code|otp|token|secret|recovery code)\b",
                         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                     throw new InvalidOperationException("AURIX refuses controls that may be destructive, external-impact or sensitive.");
-                if (!ExplicitlyRequestedControl(control, app.DisplayName, userPrompt))
-                    throw new InvalidOperationException("AURIX requires the exact control and target window to be named in an explicit activation request.");
+                if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedControl(control, app.DisplayName, userPrompt, environment))
+                    throw new InvalidOperationException("AURIX could not match that control to one unique visible control in the observed window, or the request did not clearly ask for an interaction.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.ActivateControl,
                     "Activate " + control + " in " + app.DisplayName,
@@ -526,26 +648,43 @@ public static class AiDesktopCommandParser
                 var shortcut = RequiredString(item, "shortcut", 1, 32).Trim().ToUpperInvariant();
                 if (!DesktopInteractionService.IsApprovedShortcut(shortcut))
                     throw new InvalidOperationException("AURIX allows only its documented, low-risk keyboard shortcut list.");
-                if (!ExplicitlyRequestedShortcut(shortcut, app.DisplayName, userPrompt))
-                    throw new InvalidOperationException("AURIX requires the exact keyboard shortcut and target window in an explicit instruction.");
+                if (!IsObservedTarget(app.DisplayName, environment) || !ExplicitlyRequestedShortcut(shortcut, app.DisplayName, userPrompt, environment))
+                    throw new InvalidOperationException("AURIX could not map your request to a supported shortcut for the observed window.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.PressShortcut,
                     "Press " + shortcut + " in " + app.DisplayName,
                     TargetApp: app.DisplayName,
                     TargetName: shortcut);
             }
+            case "navigate_browser":
+            {
+                RequireOnlyProperties(item, "kind", "app", "url");
+                var app = ResolveApp(RequiredString(item, "app", 1, 80));
+                if (app.DisplayName is not ("Microsoft Edge" or "Google Chrome" or "Firefox" or "Brave"))
+                    throw new InvalidOperationException("AURIX can navigate only in Microsoft Edge, Google Chrome, Firefox or Brave.");
+                var urlText = RequiredString(item, "url", 8, 2_048).Trim();
+                if (!TryValidateUserSuppliedWebUrl(urlText, userPrompt, out var safeUrl))
+                    throw new InvalidOperationException("AURIX can open only an HTTP or HTTPS address or domain that appears in your latest instruction. It cannot invent a destination or use embedded credentials.");
+                if (!HasDesktopActionIntent(userPrompt, "open", "navigate", "go to", "visit", "browse"))
+                    throw new InvalidOperationException("AURIX requires a clear request to open or visit the supplied website.");
+                return new DesktopTaskStep(
+                    DesktopTaskStepKind.NavigateBrowser,
+                    "Open " + safeUrl.Host + " in " + app.DisplayName,
+                    TargetApp: app.DisplayName,
+                    InputText: safeUrl.AbsoluteUri);
+            }
             case "type_text":
             {
                 RequireOnlyProperties(item, "kind", "app", "control", "text");
                 var app = ResolveUiApp(RequiredString(item, "app", 1, 80), "enter text");
-                if (!ExplicitlyNamedWindowTarget(app.DisplayName, userPrompt))
+                if (environment is null ? !ExplicitlyNamedWindowTarget(app.DisplayName, userPrompt) : !environment.ContainsWindow(app.DisplayName))
                     throw new InvalidOperationException("AURIX requires the exact visible window title to appear in the latest instruction.");
                 var control = RequiredString(item, "control", 1, 100).Trim();
                 var text = RequiredString(item, "text", 1, 1_000);
                 if (control.Length == 0)
                     throw new InvalidOperationException("The proposed editable field name cannot be blank.");
-                if (!ExplicitlyRequestedTextEntry(control, text, app.DisplayName, userPrompt))
-                    throw new InvalidOperationException("AURIX refuses to enter model-invented text or target an unnamed field. The exact text and field must appear in the latest user instruction.");
+                if (!ExplicitlyRequestedTextEntry(control, text, app.DisplayName, userPrompt, environment))
+                    throw new InvalidOperationException("AURIX could not match the text to a visible non-sensitive edit field or the request did not clearly ask for text entry. Search terms must come from you; drafted text is previewed for approval.");
                 return new DesktopTaskStep(
                     DesktopTaskStepKind.TypeText,
                     "Type approved text into “" + control + "” in " + app.DisplayName,
@@ -558,6 +697,37 @@ public static class AiDesktopCommandParser
         }
     }
 
+
+    private static bool TryValidateUserSuppliedWebUrl(string value, string userPrompt, out Uri safeUri)
+    {
+        safeUri = new Uri("https://invalid.invalid");
+        if (value.Length > 2_048 ||
+            !Uri.TryCreate(value, UriKind.Absolute, out var parsed) ||
+            (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(parsed.Host) ||
+            !string.IsNullOrEmpty(parsed.UserInfo) ||
+            parsed.IsLoopback)
+            return false;
+
+        var host = parsed.IdnHost;
+        var hostWithoutWww = host.StartsWith("www.", StringComparison.OrdinalIgnoreCase)
+            ? host[4..]
+            : host;
+        var exactUrlWasSupplied =
+            userPrompt.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+            userPrompt.Contains(parsed.AbsoluteUri, StringComparison.OrdinalIgnoreCase) ||
+            userPrompt.Contains(host + parsed.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+        var domainOnlyWasSupplied =
+            parsed.AbsolutePath == "/" && parsed.Query.Length == 0 && parsed.Fragment.Length == 0 &&
+            (userPrompt.Contains(host, StringComparison.OrdinalIgnoreCase) ||
+             userPrompt.Contains(hostWithoutWww, StringComparison.OrdinalIgnoreCase));
+
+        if (!exactUrlWasSupplied && !domainOnlyWasSupplied)
+            return false;
+
+        safeUri = parsed;
+        return true;
+    }
 
     private static bool ExplicitlyNamedWindowTarget(string displayName, string userPrompt)
     {

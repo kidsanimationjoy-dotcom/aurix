@@ -3,9 +3,10 @@ using System.Speech.Recognition;
 namespace Aurix.Desktop.Services;
 
 /// <summary>
-/// Keeps a narrow local wake-phrase grammar active. Full dictation is enabled
-/// only after "AURIX" or "Hey AURIX" is recognised, then returns to wake mode
-/// after one spoken command. No audio is written to disk or sent to a service.
+/// Keeps a narrow local wake-phrase grammar active, then opens a short
+/// continuous-conversation window after the wake phrase. Multiple utterances
+/// are accepted until silence; assistant speech pauses recognition so AURIX
+/// does not listen to its own voice. No audio is written or sent to a service.
 /// </summary>
 public sealed class HandsFreeVoiceService : IDisposable
 {
@@ -16,12 +17,18 @@ public sealed class HandsFreeVoiceService : IDisposable
         SwitchingToCommand,
         WaitingForGreeting,
         ListeningForCommand,
+        SwitchingToAssistantResponse,
+        WaitingForAssistantResponse,
         SwitchingToWakeWord
     }
 
     private readonly object _gate = new();
     private SpeechRecognitionEngine? _engine;
     private Grammar? _wakeGrammar;
+    private Grammar? _dictationGrammar;
+    private System.Threading.Timer? _conversationSilenceTimer;
+    private DateTime _lastVoiceActivityAt = DateTime.MinValue;
+    private static readonly TimeSpan ConversationSilenceTimeout = TimeSpan.FromSeconds(15);
     private bool _disposed;
     private DateTime _lastHypothesisStatusAt = DateTime.MinValue;
     private ListeningState _state = ListeningState.Stopped;
@@ -99,31 +106,59 @@ public sealed class HandsFreeVoiceService : IDisposable
 
     private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
     {
-        SpeechRecognitionEngine? engine;
-        string phrase = e.Result?.Text?.Trim() ?? string.Empty;
+        SpeechRecognitionEngine? engine = null;
+        string? command = null;
+        var wakeAccepted = false;
+        var phrase = e.Result?.Text?.Trim() ?? string.Empty;
 
         lock (_gate)
         {
-            if (_disposed || _state != ListeningState.WaitingForWakeWord)
+            if (_disposed || e.Result is null)
                 return;
 
-            // Only a high-confidence match against the narrow wake grammar
-            // can activate one command capture. Ambient noise and partial
-            // hypotheses never create a task.
-            if (e.Result is null || !WakePhrasePolicy.IsAccepted(phrase, e.Result.Confidence))
+            if (_state == ListeningState.WaitingForWakeWord)
+            {
+                // Only a confident match against the narrow wake grammar
+                // can enter conversation mode. Ambient speech cannot start tasks.
+                if (!WakePhrasePolicy.IsAccepted(phrase, e.Result.Confidence))
+                    return;
+
+                _state = ListeningState.SwitchingToCommand;
+                engine = _engine;
+                wakeAccepted = true;
+            }
+            else if (_state == ListeningState.ListeningForCommand)
+            {
+                if (e.Result.Confidence < 0.30 || string.IsNullOrWhiteSpace(phrase))
+                    return;
+
+                command = phrase;
+                _lastVoiceActivityAt = DateTime.UtcNow;
+                ResetConversationSilenceTimerLocked();
+            }
+            else
+            {
                 return;
-
-            _state = ListeningState.SwitchingToCommand;
-            engine = _engine;
+            }
         }
 
-        try
+        if (wakeAccepted)
         {
-            engine?.RecognizeAsyncCancel();
+            try
+            {
+                engine?.RecognizeAsyncCancel();
+            }
+            catch (InvalidOperationException ex)
+            {
+                StopAfterRecognitionFailure(engine, $"AURIX could not switch into command mode: {ex.Message}");
+            }
+            return;
         }
-        catch (InvalidOperationException ex)
+
+        if (!string.IsNullOrWhiteSpace(command))
         {
-            StopAfterRecognitionFailure(engine, $"AURIX could not switch into command mode: {ex.Message}");
+            StatusChanged?.Invoke($"I heard: “{command}”.");
+            CommandRecognized?.Invoke(command);
         }
     }
 
@@ -148,6 +183,12 @@ public sealed class HandsFreeVoiceService : IDisposable
             if (string.IsNullOrEmpty(statusPrefix))
                 return;
 
+            if (_state == ListeningState.ListeningForCommand)
+            {
+                _lastVoiceActivityAt = DateTime.UtcNow;
+                ResetConversationSilenceTimerLocked();
+            }
+
             // Avoid flooding the UI while the recognizer revises its partial transcript.
             var now = DateTime.UtcNow;
             if (now - _lastHypothesisStatusAt < TimeSpan.FromMilliseconds(300))
@@ -155,14 +196,11 @@ public sealed class HandsFreeVoiceService : IDisposable
             _lastHypothesisStatusAt = now;
         }
 
-        // During wake mode this is only a partial hypothesis, not an accepted
-        // wake phrase, so it updates the status text but does not show the orb.
         StatusChanged?.Invoke($"{statusPrefix}: {hypothesis}");
     }
 
     private void OnRecognizeCompleted(object? sender, RecognizeCompletedEventArgs e)
     {
-        string? command = null;
         string? status = null;
         var wakePhraseAccepted = false;
         SpeechRecognitionEngine? engineToDispose = null;
@@ -174,30 +212,29 @@ public sealed class HandsFreeVoiceService : IDisposable
 
             try
             {
-                // RecognizeAsyncCancel is expected only for the deliberate
-                // wake-word -> one-command transition. Device/driver failures
-                // or any other cancellation stop hands-free and release audio.
                 if (e.Error is not null)
                     throw new InvalidOperationException($"Windows speech recognition failed: {e.Error.Message}", e.Error);
 
-                if (e.Cancelled && _state != ListeningState.SwitchingToCommand)
+                var expectedCancellation = _state is ListeningState.SwitchingToCommand
+                    or ListeningState.SwitchingToAssistantResponse
+                    or ListeningState.SwitchingToWakeWord;
+                if (e.Cancelled && !expectedCancellation)
                     throw new InvalidOperationException("Windows speech recognition was interrupted. Check the microphone connection and enable hands-free again.");
 
                 if (_state == ListeningState.SwitchingToCommand)
                 {
-                    // Pause recognition while AURIX speaks its greeting. The
-                    // microphone is not in dictation mode until that greeting ends.
                     _state = ListeningState.WaitingForGreeting;
                     status = "AURIX is ready for your instruction.";
                     wakePhraseAccepted = true;
                 }
-                else if (_state == ListeningState.ListeningForCommand)
+                else if (_state == ListeningState.SwitchingToAssistantResponse)
                 {
-                    var recognitionResult = e.Result;
-                    if (recognitionResult is not null && recognitionResult.Confidence >= 0.30)
-                        command = recognitionResult.Text?.Trim();
-
-                    // Return to the narrow wake grammar immediately after one command.
+                    _state = ListeningState.WaitingForAssistantResponse;
+                    _conversationSilenceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                    status = "AURIX is preparing your response.";
+                }
+                else if (_state == ListeningState.SwitchingToWakeWord)
+                {
                     _engine.UnloadAllGrammars();
                     if (_wakeGrammar is null)
                         throw new InvalidOperationException("The AURIX wake phrase grammar is unavailable.");
@@ -206,21 +243,19 @@ public sealed class HandsFreeVoiceService : IDisposable
                     _engine.InitialSilenceTimeout = TimeSpan.FromSeconds(30);
                     _state = ListeningState.WaitingForWakeWord;
                     _engine.RecognizeAsync(RecognizeMode.Multiple);
-
-                    status = string.IsNullOrWhiteSpace(command)
-                        ? recognitionResult is null
-                            ? "No speech detected within 6 seconds. The orb is closing. Say “AURIX” when you're ready to try again."
-                            : "I heard speech, but couldn't recognise the instruction clearly. The orb is closing. Say “AURIX” when you're ready to try again."
-                        : $"I heard: “{command}”. Say “AURIX” again whenever you need me.";
+                    status = "Conversation ended after silence. Say “AURIX” or “Hey AURIX” to wake me again.";
                 }
             }
             catch (Exception ex)
             {
                 _state = ListeningState.Stopped;
                 _disposed = true;
+                _conversationSilenceTimer?.Dispose();
+                _conversationSilenceTimer = null;
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
+                _dictationGrammar = null;
                 status = $"Hands-free voice stopped and the microphone was released: {ex.Message}";
             }
         }
@@ -233,9 +268,6 @@ public sealed class HandsFreeVoiceService : IDisposable
 
         if (wakePhraseAccepted)
             WakePhraseAccepted?.Invoke();
-
-        if (!string.IsNullOrWhiteSpace(command))
-            CommandRecognized?.Invoke(command);
     }
 
     public void BeginCommandListeningAfterGreeting()
@@ -248,27 +280,123 @@ public sealed class HandsFreeVoiceService : IDisposable
 
             try
             {
-                _engine.UnloadAllGrammars();
-                var dictation = new DictationGrammar { Name = "AURIX one-command dictation" };
-                _engine.LoadGrammar(dictation);
-                _engine.InitialSilenceTimeout = TimeSpan.FromSeconds(6);
-                _engine.BabbleTimeout = TimeSpan.FromSeconds(4);
-                _engine.EndSilenceTimeout = TimeSpan.FromMilliseconds(900);
-                _engine.EndSilenceTimeoutAmbiguous = TimeSpan.FromMilliseconds(1300);
-                _engine.MaxAlternates = 3;
-                _state = ListeningState.ListeningForCommand;
-                _engine.RecognizeAsync(RecognizeMode.Single);
+                StartContinuousDictationLocked();
             }
             catch (Exception ex)
             {
-                failure = "AURIX could not start command listening: " + ex.Message;
+                failure = "AURIX could not start continuous conversation: " + ex.Message;
             }
         }
 
         if (failure is not null)
             StopAfterRecognitionFailure(_engine, failure);
         else
-            StatusChanged?.Invoke("AURIX is listening for one instruction…");
+            StatusChanged?.Invoke("AURIX is listening. You can give follow-up instructions; it returns to wake mode after 15 seconds of silence.");
+    }
+
+    public void PauseForAssistantResponse()
+    {
+        SpeechRecognitionEngine? engine;
+        lock (_gate)
+        {
+            if (_disposed || _engine is null || _state != ListeningState.ListeningForCommand)
+                return;
+
+            _state = ListeningState.SwitchingToAssistantResponse;
+            _conversationSilenceTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            engine = _engine;
+        }
+
+        try
+        {
+            engine.RecognizeAsyncCancel();
+        }
+        catch (InvalidOperationException ex)
+        {
+            StopAfterRecognitionFailure(engine, "AURIX could not pause command listening before speaking: " + ex.Message);
+        }
+    }
+
+    public void ResumeAfterAssistantResponse()
+    {
+        string? failure = null;
+        lock (_gate)
+        {
+            if (_disposed || _engine is null || _state != ListeningState.WaitingForAssistantResponse)
+                return;
+
+            try
+            {
+                StartContinuousDictationLocked();
+            }
+            catch (Exception ex)
+            {
+                failure = "AURIX could not resume conversation listening: " + ex.Message;
+            }
+        }
+
+        if (failure is not null)
+            StopAfterRecognitionFailure(_engine, failure);
+        else
+            StatusChanged?.Invoke("AURIX is listening for your next instruction…");
+    }
+
+    private void StartContinuousDictationLocked()
+    {
+        if (_engine is null)
+            throw new InvalidOperationException("The Windows speech engine is unavailable.");
+
+        _engine.UnloadAllGrammars();
+        _dictationGrammar ??= new DictationGrammar { Name = "AURIX continuous conversation" };
+        _engine.LoadGrammar(_dictationGrammar);
+        _engine.InitialSilenceTimeout = TimeSpan.FromSeconds(15);
+        _engine.BabbleTimeout = TimeSpan.FromSeconds(5);
+        _engine.EndSilenceTimeout = TimeSpan.FromMilliseconds(900);
+        _engine.EndSilenceTimeoutAmbiguous = TimeSpan.FromMilliseconds(1_300);
+        _engine.MaxAlternates = 3;
+        _state = ListeningState.ListeningForCommand;
+        _lastVoiceActivityAt = DateTime.UtcNow;
+        _engine.RecognizeAsync(RecognizeMode.Multiple);
+        ResetConversationSilenceTimerLocked();
+    }
+
+    private void ResetConversationSilenceTimerLocked()
+    {
+        _conversationSilenceTimer ??= new System.Threading.Timer(
+            OnConversationSilence,
+            null,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan);
+        _conversationSilenceTimer.Change(ConversationSilenceTimeout, Timeout.InfiniteTimeSpan);
+    }
+
+    private void OnConversationSilence(object? state)
+    {
+        SpeechRecognitionEngine? engine = null;
+        lock (_gate)
+        {
+            if (_disposed || _state != ListeningState.ListeningForCommand || _engine is null)
+                return;
+
+            var remaining = ConversationSilenceTimeout - (DateTime.UtcNow - _lastVoiceActivityAt);
+            if (remaining > TimeSpan.Zero)
+            {
+                _conversationSilenceTimer?.Change(remaining, Timeout.InfiniteTimeSpan);
+                return;
+            }
+
+            _state = ListeningState.SwitchingToWakeWord;
+            engine = _engine;
+        }
+
+        try
+        {
+            engine.RecognizeAsyncCancel();
+        }
+        catch (InvalidOperationException ex)
+        {
+            StopAfterRecognitionFailure(engine, "AURIX could not return to wake-word mode after silence: " + ex.Message);
+        }
     }
 
     private void StopAfterRecognitionFailure(SpeechRecognitionEngine? expectedEngine, string message)
@@ -282,9 +410,12 @@ public sealed class HandsFreeVoiceService : IDisposable
             {
                 _disposed = true;
                 _state = ListeningState.Stopped;
+                _conversationSilenceTimer?.Dispose();
+                _conversationSilenceTimer = null;
                 engineToDispose = _engine;
                 _engine = null;
                 _wakeGrammar = null;
+                _dictationGrammar = null;
             }
         }
 
@@ -317,9 +448,12 @@ public sealed class HandsFreeVoiceService : IDisposable
 
             _disposed = true;
             _state = ListeningState.Stopped;
+            _conversationSilenceTimer?.Dispose();
+            _conversationSilenceTimer = null;
             engine = _engine;
             _engine = null;
             _wakeGrammar = null;
+            _dictationGrammar = null;
         }
 
         if (engine is not null)

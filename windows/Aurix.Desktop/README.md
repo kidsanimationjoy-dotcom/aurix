@@ -2,11 +2,11 @@
 
 This is the native Windows desktop companion for AURIX. It is a real WPF desktop process with a system-tray entry point, not a hosted website.
 
-## Desktop character preview
+## Native AURIX orb
 
-The desktop presence is an full-screen AURIX HUD using the supplied interface artwork, not a flattened character image. It enters from above when activated, can roam around the desktop, follows the pointer with its gaze, blinks, and animates its head, arms, legs and mouth independently. The MOVE, OPEN, HIDE and PAUSE/ROAM controls remain available.
+The Windows app now uses `ActiveOrbWindow` as its active companion instead of the older `AnimeCompanionWindow`. The orb is drawn with native WPF shapes and gradients. While waiting for the wake phrase it stays compact near the lower-right corner with two slowly rotating gyroscope rings. On wake it transitions into a blue liquid-light orb, expands its status/answer panel and stays docked to the Windows work area. During thinking and speech, the core and light layers animate at different speeds.
 
-The current mouth movement is a simple speech-reactive animation, not phoneme-accurate lip-sync. Pointer following is a visual gaze cue, not semantic recognition of every object on screen. Roaming and wake animation still need smoothness testing on the target laptop.
+The answer panel displays the latest response. When hands-free is paused or AURIX exits, the orb hides. Its visuals do not provide screen understanding; all desktop inspection and task execution remain in the native Windows services below.
 
 ## AURIX Studio — OBS creator control room
 
@@ -47,7 +47,7 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
 3. AURIX descends from the top of the display and says, **“AURIX is here. What are we working on?”** using the voice selected in Voice Studio.
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
-5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
+5. AURIX can accept follow-up instructions without another wake phrase. It pauses recognition while reasoning and speaking so it does not transcribe its own reply, then listens again. After 15 seconds without speech, it returns to wake-only mode and the compact gyroscope orb remains visible.
 
 You do not need to reopen the control-centre window or press a microphone button for each task. Closing the main window hides the control centre to the tray; the desktop character and an enabled wake-word listener remain active. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process, hides the character and releases the microphone.
 
@@ -87,7 +87,7 @@ Ollama's local OpenAI-compatible endpoint is used only on loopback. Prompts are 
 
 AURIX sends recognised speech as text to the selected local AI provider; microphone audio stays on this PC. The model returns an answer or a proposed plan. AURIX independently validates the result against its action schema, supported applications, and the user's latest instruction. It displays a proposed plan and asks for approval before execution.
 
-AI-proposed UI actions can target Notepad, Paint and Calculator, or an exact visible window title using `window:<title>`. AURIX requires the user to name the exact window and control, finds one unique accessible control, asks before changing it, and re-resolves the target after approval. Sensitive fields and destructive or external-impact buttons remain blocked. UI Automation does not expose every control in every application; arbitrary shell commands, hidden actions and unrestricted coordinate-based mouse/keyboard control are not exposed to the model.
+AI-proposed desktop actions are grounded in a bounded, read-only snapshot of visible windows and accessible control labels. AURIX can infer the matching visible window and unique control from your goal; you do not need to type the exact control label yourself. It re-resolves the window and control after approval. Text entry can use a verified keyboard fallback when an app exposes a visible, non-sensitive edit field but not a readable UI Automation value. Browser navigation can open a user-supplied HTTP/HTTPS address in Edge, Chrome, Firefox or Brave after showing the destination for approval. Basic page/document scrolling is available through approved navigation keys. The model does not receive screenshots or hidden window data. Some apps do not expose their controls to Windows UI Automation, so not every click or setting can be controlled. Arbitrary coordinate-based mouse control, unrestricted shell commands and bypasses of Windows permissions are not provided.
 
 **Codex remains an optional authenticated backup provider.** Select it in the AI provider menu, connect the local AURIX companion, verify its operating-system sandbox, and complete the official Codex sign-in if required.
 
@@ -103,7 +103,7 @@ Spoken answers are cleaned of Markdown markers, code blocks and raw URLs before 
 
 ## Voice privacy and requirements
 
-The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts one-command dictation after the greeting finishes. After that command, dictation is unloaded and the wake grammar is restored. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
+The hands-free service uses System.Speech and a locally installed English Windows speech recognizer. While waiting, it loads only the narrow AURIX / Hey AURIX wake grammar and does not run general dictation. A confirmed wake phrase—not a clap or partial hypothesis—starts continuous local dictation after the greeting finishes. Follow-up utterances are accepted during a short conversation window. AURIX pauses the recognizer while it prepares or speaks a response, then resumes dictation. Fifteen seconds without speech closes the conversation window and restores the narrow wake grammar. Audio is processed locally and is not saved or sent to an AURIX cloud service. AURIX selects an installed English female Windows speech voice when one is available; voice quality depends on the voices installed in Windows.
 
 AURIX itself does not save microphone recordings or send room audio to an AURIX cloud service. The microphone remains active for local wake-word detection while hands-free is enabled. You can pause it from the main window or the tray menu, and exiting AURIX releases it. Windows microphone privacy settings still apply. If an English offline recognizer or microphone device is unavailable, AURIX reports the problem and typed commands remain available.
 
@@ -113,7 +113,7 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 
 - Native WPF desktop window with system-tray Open and Exit actions.
 - Close-to-tray behaviour and optional current-user startup registration.
-- Deterministic, allowlisted launcher for Notepad, Calculator, Paint, File Explorer, Edge, Chrome, Windows Terminal, Discord and Spotify.
+- Deterministic, allowlisted launcher for Notepad, Calculator, Paint, File Explorer, Edge, Chrome, Windows Terminal, Discord, Spotify, Windows Settings, Task Manager, Snipping Tool, VS Code, Word, Excel, PowerPoint, Firefox, Brave, VLC, OBS Studio, Zoom, Teams and Photos.
 - Multi-app launch tasks.
 - Approval-gated normal close requests for Notepad, Paint and Calculator; AURIX never force-terminates an app, and the app may show its own save prompt.
 - Read-only inspection of visible window titles and process names.
@@ -121,12 +121,14 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - Exact-name button activation through UI Automation, only after an approval prompt.
 - Text entry into an exact-name non-sensitive editable UI Automation field, only after a preview and approval. The field is replaced; the action does not submit a form.
 - Activation of named tabs, menu items, links, list items, checkboxes and radio buttons when Windows UI Automation exposes a unique accessible target.
-- A restricted shortcut list (for example Ctrl+S, Ctrl+F, Ctrl+Z and F5), sent only to the exact named foreground window after confirmation.
+- A restricted shortcut list (for example Ctrl+S, Ctrl+F, Ctrl+Z, F5, Page Up/Down and Home/End), sent only to the revalidated foreground window after confirmation.
+- Opening a user-supplied HTTP/HTTPS address in Edge, Chrome, Firefox or Brave, after displaying the exact destination and asking for approval.
+- An approved keyboard fallback for entering text in a unique, visible, non-sensitive Edit field when the application does not expose the UI Automation Value pattern; AURIX checks focus and tells you when the application cannot verify the entered value.
 - Listing top-level `.txt` files in Desktop/Documents and reading one exact `.txt` file there after confirmation. Reads are size-limited, reject credential-like names and do not follow reparse points.
 - Destructive button names (delete, remove, erase, format, wipe, uninstall and reset) are blocked.
 - Password, PIN, payment-code, token, secret and recovery-code fields are refused.
 - Ambiguous or duplicate control matches are refused rather than guessed.
-- No coordinate-based clicking or simulated keyboard fallback.
+- No arbitrary coordinate-based mouse clicking. Keyboard text entry is allowed only for a unique observed non-sensitive edit field after approval and target-focus checks.
 - Emergency stop cancels remaining task steps.
 - Local task audit log records action type, target application, timestamp and outcome.
 - Audit log intentionally excludes dictated instructions, entered field contents, window titles and exception messages.
@@ -152,9 +154,11 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Press Ctrl+S in Notepad`
 - `List text files in Documents`
 - `Read "meeting-notes.txt" in Documents`
-- For another app: `Click the "Open" button in Settings - Display` (the exact window title must be supplied to the AI plan as `window:Settings - Display`)
+- Open a website: `Open https://example.com in Chrome` (only the domain or URL you supplied is eligible; AURIX shows it for approval).
+Scroll a visible page: `Scroll down in Chrome` or `Scroll up in the open document`.
+For other installed apps: launch support includes Windows Settings, Task Manager, Snipping Tool, VS Code, Word, Excel, PowerPoint, Firefox, Brave, VLC, OBS Studio, Zoom, Teams and Photos, subject to the app being installed and Windows accepting the launch request.
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. Generic UI Automation actions require the exact visible window title and exact named control. All clicks, control activations, keyboard shortcuts, file reads and text changes require explicit approval.
+Spoken commands begin after one wake phrase and can continue through follow-up utterances until 15 seconds of silence. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI UI Automation actions use the current visible desktop observation to resolve a unique window and accessible control. The latest user request must clearly describe the intended computer task. All clicks, control activations, keyboard shortcuts, browser navigation, file reads and text changes require explicit approval.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 

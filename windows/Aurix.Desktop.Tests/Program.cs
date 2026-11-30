@@ -37,6 +37,19 @@ void Reject(string name, string json, string userPrompt)
     }
 }
 
+void RejectWithEnvironment(string name, string json, string userPrompt, DesktopEnvironmentSnapshot environment)
+{
+    try
+    {
+        _ = AiDesktopCommandParser.Parse(json, userPrompt, environment);
+        Check(name, false);
+    }
+    catch (InvalidOperationException)
+    {
+        Check(name, true);
+    }
+}
+
 var answer = AiDesktopCommandParser.Parse(
     """{"type":"answer","message":"Hello."}""",
     "What can you help me do?");
@@ -234,6 +247,116 @@ Check("explicit local Paint button action accepted",
     paintClick.Plan?.Steps.Single().TargetApp == "Paint" &&
     paintClick.Plan.Steps[0].TargetName == "Brush");
 
+var observedDesktop = new DesktopEnvironmentSnapshot(new[]
+{
+    new ObservedDesktopWindow("Settings - Display", "SystemSettings", 1234, new[]
+    {
+        new ObservedDesktopControl("Advanced display", "TabItem", "advancedDisplay"),
+        new ObservedDesktopControl("Apply", "Button", "applyButton"),
+        new ObservedDesktopControl("Find a setting", "Edit", "searchBox")
+    }),
+    new ObservedDesktopWindow("Notes - Notepad", "notepad", 5678, new[]
+    {
+        new ObservedDesktopControl("Text Editor", "Edit", "textEditor")
+    })
+});
+
+var boundedDesktopContext = observedDesktop.ToPromptContext();
+Check("desktop context is bounded for small local models",
+    boundedDesktopContext.Length <= 2_200 &&
+    boundedDesktopContext.Contains("Settings - Display") &&
+    boundedDesktopContext.Contains("Advanced display"));
+
+var scrollPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Scroll down","steps":[{"kind":"press_shortcut","app":"window:Settings - Display","shortcut":"PAGEDOWN"}]}""",
+    "Scroll down on the open Settings page",
+    observedDesktop);
+Check("natural scroll-down request maps to a validated page-down action",
+    scrollPlan.Plan?.Steps.Single().Kind == DesktopTaskStepKind.PressShortcut &&
+    scrollPlan.Plan.Steps[0].TargetName == "PAGEDOWN" &&
+    DesktopInteractionService.IsApprovedShortcut("PAGEDOWN"));
+
+var scrollUpPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Scroll up","steps":[{"kind":"press_shortcut","app":"window:Settings - Display","shortcut":"PAGEUP"}]}""",
+    "Scroll up on the open Settings page",
+    observedDesktop);
+Check("natural scroll-up request maps to a validated page-up action",
+    scrollUpPlan.Plan?.Steps.Single().TargetName == "PAGEUP" &&
+    DesktopInteractionService.IsApprovedShortcut("PAGEUP"));
+
+var visualStudioCodeLaunch = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open Visual Studio Code","steps":[{"kind":"launch_application","app":"Visual Studio Code"}]}""",
+    "Open VS Code");
+Check("expanded application catalog accepts an explicit VS Code launch",
+    visualStudioCodeLaunch.Plan?.Steps.Single().Kind == DesktopTaskStepKind.LaunchApplication &&
+    visualStudioCodeLaunch.Plan.Steps[0].Executable == "code.exe");
+
+var settingsLaunch = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open Settings","steps":[{"kind":"launch_application","app":"Settings"}]}""",
+    "Open Windows Settings");
+Check("Windows Settings can be launched through its registered URI",
+    settingsLaunch.Plan?.Steps.Single().Executable == "ms-settings:");
+
+var browserNavigation = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open example.com","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"https://example.com"}]}""",
+    "Open https://example.com in Chrome");
+Check("explicit user-supplied website navigation is accepted",
+    browserNavigation.Plan?.Steps.Single().Kind == DesktopTaskStepKind.NavigateBrowser &&
+    browserNavigation.Plan.Steps[0].TargetApp == "Google Chrome" &&
+    browserNavigation.Plan.Steps[0].InputText == "https://example.com/");
+
+Reject("browser navigation cannot invent an unrelated destination",
+    """{"type":"desktop_plan","summary":"Open another site","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"https://evil.example"}]}""",
+    "Open example.com in Chrome");
+Reject("browser navigation rejects non-web URL schemes",
+    """{"type":"desktop_plan","summary":"Open local file","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"file:///C:/Windows/win.ini"}]}""",
+    "Open file:///C:/Windows/win.ini in Chrome");
+Reject("browser navigation rejects loopback destinations",
+    """{"type":"desktop_plan","summary":"Open local service","steps":[{"kind":"navigate_browser","app":"Google Chrome","url":"http://127.0.0.1:4317"}]}""",
+    "Open http://127.0.0.1:4317 in Chrome");
+
+var observedControlPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open advanced display","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Advanced display"}]}""",
+    "Open the advanced display section in the visible Settings window",
+    observedDesktop);
+Check("AI can choose an observed control without user naming its exact label",
+    observedControlPlan.Plan?.Steps.Single().TargetName == "Advanced display");
+
+var observedSearchPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Search settings","steps":[{"kind":"type_text","app":"window:Settings - Display","control":"Find a setting","text":"Night light"}]}""",
+    "Search Settings for Night light",
+    observedDesktop);
+Check("AI can fill an observed search field with the user's search phrase",
+    observedSearchPlan.Plan?.Steps.Single().InputText == "Night light");
+
+var draftedTextPlan = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Draft a note","steps":[{"kind":"type_text","app":"Notepad","control":"Text Editor","text":"Hello. Here is the draft you requested."}]}""",
+    "Draft a short note in Notepad",
+    observedDesktop);
+Check("AI may prepare draft text for an observed editor when user asks to draft",
+    draftedTextPlan.Plan?.Steps.Single().InputText == "Hello. Here is the draft you requested.");
+
+RejectWithEnvironment("AI cannot target a control absent from the desktop observation",
+    """{"type":"desktop_plan","summary":"Open settings item","steps":[{"kind":"activate_control","app":"window:Settings - Display","control":"Unknown control"}]}""",
+    "Open the advanced display section in the visible Settings window",
+    observedDesktop);
+
+RejectWithEnvironment("AI cannot target a window absent from the desktop observation",
+    """{"type":"desktop_plan","summary":"Open unknown window item","steps":[{"kind":"activate_control","app":"window:Not Observed","control":"Advanced display"}]}""",
+    "Open the advanced display section",
+    observedDesktop);
+
+RejectWithEnvironment("AI cannot fill a sensitive observed field",
+    """{"type":"desktop_plan","summary":"Enter secret","steps":[{"kind":"type_text","app":"Notepad","control":"Password","text":"1234"}]}""",
+    "Enter 1234 into the password field in Notepad",
+    new DesktopEnvironmentSnapshot(new[]
+    {
+        new ObservedDesktopWindow("Notes - Notepad", "notepad", 5678, new[]
+        {
+            new ObservedDesktopControl("Password", "Edit", "password")
+        })
+    }));
+
 var genericWindowClick = AiDesktopCommandParser.Parse(
     """{"type":"desktop_plan","summary":"Open a section","steps":[{"kind":"click_button","app":"window:Settings - Display","button":"Open"}]}""",
     "Click the Open button in Settings - Display");
@@ -385,6 +508,8 @@ Check("orb switches to thinking after recognised speech",
     VoiceOrbStatusPolicy.Classify("I heard: open Notepad") == VoiceOrbDisposition.Thinking);
 Check("orb closes after command silence timeout",
     VoiceOrbStatusPolicy.Classify("No speech detected within 6 seconds. The orb is closing.") == VoiceOrbDisposition.Hide);
+Check("orb returns to the compact gyroscope after conversation silence",
+    VoiceOrbStatusPolicy.Classify("Conversation ended after silence. Say Hey AURIX to wake me again.") == VoiceOrbDisposition.Hide);
 Check("orb closes when speech cannot be transcribed",
     VoiceOrbStatusPolicy.Classify("I heard speech, but couldn't recognise the instruction clearly.") == VoiceOrbDisposition.Hide);
 Check("orb closes when hands-free is paused",

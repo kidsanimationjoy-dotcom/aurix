@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Automation;
@@ -18,6 +19,10 @@ public static class DesktopInteractionService
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private static readonly IReadOnlyDictionary<string, string> ApprovedShortcuts =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -36,7 +41,13 @@ public static class DesktopInteractionService
             ["CTRL+R"] = "^r",
             ["CTRL+L"] = "^l",
             ["F5"] = "{F5}",
-            ["ESC"] = "{ESC}"
+            ["ESC"] = "{ESC}",
+            ["PAGEUP"] = "{PGUP}",
+            ["PAGEDOWN"] = "{PGDN}",
+            ["HOME"] = "{HOME}",
+            ["END"] = "{END}",
+            ["CTRL+HOME"] = "^{HOME}",
+            ["CTRL+END"] = "^{END}"
         };
     private sealed record TargetWindow(AutomationElement Element, string Title, string ProcessName, int ProcessId);
 
@@ -253,13 +264,8 @@ public static class DesktopInteractionService
             if (DestructiveButton.IsMatch(refreshedButton.Current.Name))
                 return new(false, "The refreshed button now matches a blocked destructive action. No action was taken.");
 
-            if (!refreshedButton.TryGetCurrentPattern(InvokePattern.Pattern, out var pattern) ||
-                pattern is not InvokePattern invokePattern)
-            {
-                return new(false, $"The “{buttonName}” control does not expose a supported button action. AURIX did not use coordinate clicks as a fallback.");
-            }
-
-            invokePattern.Invoke();
+            if (!TryInvokeControl(refreshedButton))
+                return new(false, $"The “{buttonName}” control exposes neither a supported Invoke nor legacy accessibility action. No coordinate click was attempted.");
             return new(true, $"Windows accepted the click request for “{buttonName}” in {refreshedTarget.Window.Title}. AURIX has not independently verified the resulting application state.");
         }
         catch (OperationCanceledException)
@@ -273,6 +279,47 @@ public static class DesktopInteractionService
         catch (InvalidOperationException ex)
         {
             return new(false, $"AURIX could not safely activate “{buttonName}”: {ex.Message}");
+        }
+    }
+
+    public static DesktopUiActionResult NavigateBrowser(
+        string browserName,
+        string url,
+        Func<string, bool>? requestApproval,
+        CancellationToken cancellationToken)
+    {
+        if (!DesktopTaskPlanner.TryGetApplication(browserName, out var browser) ||
+            browser.DisplayName is not ("Microsoft Edge" or "Google Chrome" or "Firefox" or "Brave"))
+            return new(false, "Choose Microsoft Edge, Google Chrome, Firefox or Brave.");
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            uri.IsLoopback ||
+            uri.AbsoluteUri.Length > 2_048)
+            return new(false, "AURIX accepts only a normal HTTP or HTTPS website address without embedded credentials or local loopback destinations.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var prompt = $"Approve opening this website?\n\nBrowser: {browser.DisplayName}\nDestination: {uri.AbsoluteUri}\n\nAURIX will open the address only. It will not enter credentials, submit forms, download files or make purchases.";
+        if (requestApproval is null || !requestApproval(prompt))
+            return new(false, "Website navigation was declined. No address was opened.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = browser.Executable,
+                UseShellExecute = true
+            };
+            startInfo.ArgumentList.Add(uri.AbsoluteUri);
+            using var process = Process.Start(startInfo);
+            return new(true, $"Windows accepted the request to open {uri.Host} in {browser.DisplayName}. AURIX has not assumed that the page finished loading.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or FileNotFoundException)
+        {
+            return new(false, $"AURIX could not open {uri.Host} in {browser.DisplayName}: {ex.Message}");
         }
     }
 
@@ -393,9 +440,8 @@ public static class DesktopInteractionService
             }
             else
             {
-                if (!refreshedControl.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) || invoke is not InvokePattern invokePattern)
-                    return new(false, "The control does not expose a supported invoke action. No action was taken.");
-                invokePattern.Invoke();
+                if (!TryInvokeControl(refreshedControl))
+                    return new(false, "The control exposes neither a supported Invoke nor legacy accessibility action. No action was taken.");
             }
 
             return new(true, $"Windows accepted the approved {controlTypeName} action for “{controlName}” in {refreshedTarget.Window.Title}. Check the application to confirm its resulting state.");
@@ -409,6 +455,79 @@ public static class DesktopInteractionService
         {
             return new(false, $"AURIX could not safely activate “{controlName}”: {ex.Message}");
         }
+    }
+
+    private static bool TryInvokeControl(AutomationElement control)
+    {
+        if (!control.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke) ||
+            invoke is not InvokePattern invokePattern)
+            return false;
+
+        invokePattern.Invoke();
+        return true;
+    }
+
+    private static DesktopUiActionResult SendTextWithKeyboard(
+        TargetWindow target,
+        AutomationElement field,
+        string controlName,
+        string inputText)
+    {
+        var handle = new IntPtr(target.Element.Current.NativeWindowHandle);
+        if (handle == IntPtr.Zero)
+            return new(false, "Windows did not expose a usable handle for the target window. No text was entered.");
+
+        target.Element.SetFocus();
+        _ = SetForegroundWindow(handle);
+        field.SetFocus();
+        if (GetForegroundWindow() != handle)
+            return new(false, "AURIX could not bring the approved window to the foreground. No text was entered.");
+
+        System.Windows.Forms.SendKeys.SendWait("^a");
+        System.Windows.Forms.SendKeys.SendWait(EscapeForSendKeys(inputText));
+        return new(true,
+            $"AURIX sent the approved text to “{controlName}” in {target.Title} using keyboard input. " +
+            "This application does not expose a readable value for independent verification; check the field. Nothing was submitted or sent.");
+    }
+
+    private static string EscapeForSendKeys(string value)
+    {
+        var result = new System.Text.StringBuilder(value.Length + 16);
+        for (var index = 0; index < value.Length; index++)
+        {
+            var character = value[index];
+            if (character == '\r')
+            {
+                if (index + 1 < value.Length && value[index + 1] == '\n')
+                    index++;
+                result.Append("{ENTER}");
+                continue;
+            }
+            if (character == '\n')
+            {
+                result.Append("{ENTER}");
+                continue;
+            }
+            if (character == '\t')
+            {
+                result.Append("{TAB}");
+                continue;
+            }
+
+            result.Append(character switch
+            {
+                '+' => "{+}",
+                '^' => "{^}",
+                '%' => "{%}",
+                '~' => "{~}",
+                '(' => "{(}",
+                ')' => "{)}",
+                '{' => "{{}",
+                '}' => "{}}",
+                _ => character.ToString()
+            });
+        }
+        return result.ToString();
     }
 
     private static List<AutomationElement> FindNamedActivatableControls(
@@ -475,11 +594,10 @@ public static class DesktopInteractionService
             if (field.Current.IsPassword)
                 return new(false, "AURIX will not enter text into a password field.");
 
-            if (!field.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) ||
-                pattern is not ValuePattern valuePattern ||
-                valuePattern.Current.IsReadOnly)
+            if (field.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) &&
+                pattern is ValuePattern valuePattern && valuePattern.Current.IsReadOnly)
             {
-                return new(false, $"The “{controlName}” field is not an editable UI Automation value field. AURIX will not simulate keyboard input as a fallback.");
+                return new(false, $"The “{controlName}” field is read-only. No text was entered.");
             }
 
             var preview = inputText.Length > 300 ? inputText[..300] + "…" : inputText;
@@ -504,20 +622,24 @@ public static class DesktopInteractionService
                 return new(false, "The approved text field is no longer a unique visible target. No text was entered.");
 
             var refreshedField = refreshedFields[0];
-            if (refreshedField.Current.IsPassword ||
-                !refreshedField.TryGetCurrentPattern(ValuePattern.Pattern, out var refreshedPattern) ||
-                refreshedPattern is not ValuePattern refreshedValuePattern ||
-                refreshedValuePattern.Current.IsReadOnly)
+            if (refreshedField.Current.IsPassword)
+                return new(false, "The approved field changed to a password field. No text was entered.");
+
+            if (refreshedField.TryGetCurrentPattern(ValuePattern.Pattern, out var refreshedPattern) &&
+                refreshedPattern is ValuePattern refreshedValuePattern)
             {
-                return new(false, "The approved field changed or is no longer a supported non-sensitive editable field. No text was entered.");
+                if (refreshedValuePattern.Current.IsReadOnly)
+                    return new(false, "The approved field is now read-only. No text was entered.");
+
+                refreshedValuePattern.SetValue(inputText);
+                var confirmedValue = refreshedValuePattern.Current.Value;
+                if (!string.Equals(confirmedValue, inputText, StringComparison.Ordinal))
+                    return new(false, "Windows did not confirm that the requested field value was applied. The field was not submitted.");
+
+                return new(true, $"Windows confirmed the approved text in “{controlName}” in {refreshedTarget.Window.Title}. The field was not submitted.");
             }
 
-            refreshedValuePattern.SetValue(inputText);
-            var confirmedValue = refreshedValuePattern.Current.Value;
-            if (!string.Equals(confirmedValue, inputText, StringComparison.Ordinal))
-                return new(false, "Windows did not confirm that the requested field value was applied. The field was not submitted.");
-
-            return new(true, $"Windows confirmed the approved text in “{controlName}” in {refreshedTarget.Window.Title}. The field was not submitted.");
+            return SendTextWithKeyboard(refreshedTarget.Window, refreshedField, controlName, inputText);
         }
         catch (OperationCanceledException)
         {
