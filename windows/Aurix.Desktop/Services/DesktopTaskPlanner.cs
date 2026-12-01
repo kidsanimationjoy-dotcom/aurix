@@ -207,7 +207,7 @@ public static class DesktopTaskPlanner
             RegexOptions.IgnoreCase);
 
         if (string.Equals(launchText, normalized, StringComparison.OrdinalIgnoreCase))
-            return Invalid("Try “Open Calculator and Notepad”, “Show open windows”, “Inspect controls in Notepad”, “Click button \"Save\" in Notepad”, or “Type \"Hello\" into \"Text Editor\" in Notepad”.");
+            return Invalid("Try “Open Calculator and Notepad”, “Open https://example.com in Chrome”, “Search the web for \"AURIX desktop assistant\" in Edge”, “Show open windows”, or “Inspect controls in Notepad”.");
 
         var parts = Regex.Split(launchText, @"\s*(?:,|;|\band then\b|\bthen\b|\band\b)\s*",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
