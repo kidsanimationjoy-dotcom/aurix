@@ -74,6 +74,70 @@ Check("allowlisted application launch accepted",
     launch.Plan.Steps[0].Kind == DesktopTaskStepKind.LaunchApplication &&
     launch.Plan.Steps[0].Executable == "calc.exe");
 
+var websitePlan = DesktopTaskPlanner.CreatePlan("Open https://example.com/docs in Chrome");
+Check("explicit Chrome website navigation plan accepted",
+    websitePlan.IsValid &&
+    websitePlan.Steps.Single().Kind == DesktopTaskStepKind.OpenWebsite &&
+    websitePlan.Steps[0].TargetApp == "Google Chrome" &&
+    websitePlan.Steps[0].TargetName == "https://example.com/docs");
+
+var searchPlan = DesktopTaskPlanner.CreatePlan(@"Search the web for ""AURIX Windows desktop assistant"" in Edge");
+Check("exact quoted web search plan accepted",
+    searchPlan.IsValid &&
+    searchPlan.Steps.Single().Kind == DesktopTaskStepKind.SearchWeb &&
+    searchPlan.Steps[0].TargetApp == "Microsoft Edge" &&
+    searchPlan.Steps[0].InputText == "AURIX Windows desktop assistant");
+
+Check("browser URL policy accepts HTTPS destinations",
+    BrowserLaunchPolicy.TryValidateUrl("https://example.com/path?q=hello", out var validWebUri, out _) &&
+    validWebUri.Scheme == Uri.UriSchemeHttps);
+Check("browser URL policy accepts loopback development previews",
+    BrowserLaunchPolicy.TryValidateUrl("http://localhost:4173/", out var localPreviewUri, out _) &&
+    Uri.IsLoopback(localPreviewUri));
+Check("browser URL policy rejects javascript URLs",
+    !BrowserLaunchPolicy.TryValidateUrl("javascript:alert(1)", out _, out _));
+Check("browser URL policy rejects file URLs",
+    !BrowserLaunchPolicy.TryValidateUrl("file:///C:/Windows/win.ini", out _, out _));
+Check("browser URL policy rejects embedded credentials",
+    !BrowserLaunchPolicy.TryValidateUrl("https://user:pass@example.com/", out _, out _));
+Check("browser URL policy rejects external raw IP addresses",
+    !BrowserLaunchPolicy.TryValidateUrl("https://8.8.8.8/", out _, out _));
+Check("browser URL policy rejects incomplete domains without a scheme",
+    !BrowserLaunchPolicy.TryValidateUrl("example.com", out _, out _));
+Check("browser URL policy creates encoded Google search URLs",
+    BrowserLaunchPolicy.TryBuildSearchUrl("AURIX desktop & Windows", out var searchUri, out _) &&
+    searchUri.Host == "www.google.com" &&
+    searchUri.Query.Contains("AURIX%20desktop%20%26%20Windows", StringComparison.OrdinalIgnoreCase));
+
+var websiteProposal = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Open the requested documentation","steps":[{"kind":"open_website","browser":"Google Chrome","url":"https://example.com/docs"}]}""",
+    "Open https://example.com/docs in Chrome");
+Check("AI website action accepted only for exact user URL and browser",
+    websiteProposal.Plan?.Steps.Single().Kind == DesktopTaskStepKind.OpenWebsite &&
+    websiteProposal.Plan.Steps[0].TargetName == "https://example.com/docs");
+Reject("AI cannot invent a website URL",
+    """{"type":"desktop_plan","summary":"Open a site","steps":[{"kind":"open_website","browser":"Google Chrome","url":"https://attacker.example"}]}""",
+    "Open https://example.com/docs in Chrome");
+Reject("AI cannot change the requested browser",
+    """{"type":"desktop_plan","summary":"Open a site","steps":[{"kind":"open_website","browser":"Google Chrome","url":"https://example.com/docs"}]}""",
+    "Open https://example.com/docs in Edge");
+Reject("AI cannot open unsafe schemes",
+    """{"type":"desktop_plan","summary":"Open a local file","steps":[{"kind":"open_website","browser":"Google Chrome","url":"file:///C:/Windows/win.ini"}]}""",
+    "Open file:///C:/Windows/win.ini in Chrome");
+
+var searchProposal = AiDesktopCommandParser.Parse(
+    """{"type":"desktop_plan","summary":"Search the requested phrase","steps":[{"kind":"search_web","browser":"Google Chrome","query":"AURIX Windows desktop assistant"}]}""",
+    "Search the web for \"AURIX Windows desktop assistant\" in Chrome");
+Check("AI web search action accepted for exact quoted phrase",
+    searchProposal.Plan?.Steps.Single().Kind == DesktopTaskStepKind.SearchWeb &&
+    searchProposal.Plan.Steps[0].InputText == "AURIX Windows desktop assistant");
+Reject("AI cannot alter the requested search phrase",
+    """{"type":"desktop_plan","summary":"Search the web","steps":[{"kind":"search_web","browser":"Google Chrome","query":"AURIX Windows desktop assistant download"}]}""",
+    "Search the web for \"AURIX Windows desktop assistant\" in Chrome");
+Reject("AI cannot invent a web search request",
+    """{"type":"desktop_plan","summary":"Search the web","steps":[{"kind":"search_web","browser":"Google Chrome","query":"AURIX"}]}""",
+    "Open Chrome");
+
 var createFilePlan = DesktopTaskPlanner.CreatePlan(
     @"Create a text file named ""aurix-notes.txt"" on Desktop with content ""My project notes""");
 Check("explicit Desktop text-file creation plan accepted",
