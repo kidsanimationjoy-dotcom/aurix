@@ -101,6 +101,73 @@ public static class DesktopTaskRunner
                         hasFailure |= !file.Success;
                         break;
 
+                    case DesktopTaskStepKind.OpenWebsite:
+                    case DesktopTaskStepKind.SearchWeb:
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!DesktopTaskPlanner.TryGetApplication(step.TargetApp ?? string.Empty, out var browser) ||
+                            !BrowserLaunchPolicy.IsSupportedBrowser(browser.DisplayName))
+                        {
+                            output.Add("AURIX can open web pages only in Google Chrome or Microsoft Edge.");
+                            hasFailure = true;
+                            stepSucceeded = false;
+                            break;
+                        }
+
+                        Uri destination;
+                        if (step.Kind == DesktopTaskStepKind.OpenWebsite)
+                        {
+                            if (!BrowserLaunchPolicy.TryValidateUrl(step.TargetName, out destination, out var urlError))
+                            {
+                                output.Add("AURIX refused the web address: " + urlError);
+                                hasFailure = true;
+                                stepSucceeded = false;
+                                break;
+                            }
+                        }
+                        else if (!BrowserLaunchPolicy.TryBuildSearchUrl(step.InputText, out destination, out var searchError))
+                        {
+                            output.Add("AURIX refused the search request: " + searchError);
+                            hasFailure = true;
+                            stepSucceeded = false;
+                            break;
+                        }
+
+                        var destinationLabel = step.Kind == DesktopTaskStepKind.SearchWeb
+                            ? "Google search for: " + (step.InputText ?? string.Empty)
+                            : destination.AbsoluteUri;
+                        var browserApproval =
+                            $"Approve opening this page in {browser.DisplayName}?{Environment.NewLine}{Environment.NewLine}" +
+                            $"{destinationLabel}{Environment.NewLine}{Environment.NewLine}" +
+                            "AURIX will only open the page. It will not click page controls, submit forms, or enter website data.";
+                        if (requestApproval is null || !requestApproval(browserApproval))
+                        {
+                            output.Add($"Opening the page in {browser.DisplayName} was cancelled.");
+                            hasFailure = true;
+                            stepSucceeded = false;
+                            break;
+                        }
+
+                        cancellationToken.ThrowIfCancellationRequested();
+                        progress?.Invoke($"Opening page in {browser.DisplayName}…");
+                        var browserProcess = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = browser.Executable,
+                            Arguments = "--new-tab \"" + destination.AbsoluteUri + "\"",
+                            UseShellExecute = true
+                        });
+                        if (browserProcess is null)
+                        {
+                            output.Add($"Windows did not return a process handle for {browser.DisplayName}.");
+                            hasFailure = true;
+                            stepSucceeded = false;
+                        }
+                        else
+                        {
+                            output.Add($"Opened {destinationLabel} in {browser.DisplayName}. AURIX did not interact with the page.");
+                            browserProcess.Dispose();
+                        }
+                        break;
+
                     case DesktopTaskStepKind.LaunchApplication:
                         cancellationToken.ThrowIfCancellationRequested();
                         if (string.IsNullOrWhiteSpace(step.Executable))

@@ -155,6 +155,75 @@ public static class AiDesktopCommandParser
         return false;
     }
 
+    private static bool ExplicitlyRequestedWebsite(string address, string browser, string userPrompt)
+    {
+        if (!BrowserLaunchPolicy.TryValidateUrl(address, out _, out _) ||
+            address.Contains('"'))
+            return false;
+
+        var urlIndex = userPrompt.IndexOf(address, StringComparison.OrdinalIgnoreCase);
+        if (urlIndex < 0)
+            return false;
+
+        var beforeUrl = userPrompt[..urlIndex];
+        var actionMatches = Regex.Matches(beforeUrl,
+            @"\b(?:open|visit|navigate to|go to)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (actionMatches.Count == 0)
+            return false;
+
+        var action = actionMatches[actionMatches.Count - 1];
+        if (beforeUrl.Length - action.Index - action.Length > 80 ||
+            HasNegationBeforeAction(userPrompt, action.Index))
+            return false;
+
+        var browserPattern = browser == "Google Chrome"
+            ? @"(?:Google Chrome|Chrome)"
+            : browser == "Microsoft Edge"
+                ? @"(?:Microsoft Edge|Edge)"
+                : string.Empty;
+        if (browserPattern.Length == 0)
+            return false;
+
+        var afterUrl = userPrompt[(urlIndex + address.Length)..];
+        return Regex.IsMatch(afterUrl,
+            @"^\s+in\s+" + browserPattern + @"(?=$|[\s.!?;])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private static bool ExplicitlyRequestedSearch(string query, string browser, string userPrompt)
+    {
+        if (string.IsNullOrWhiteSpace(query) ||
+            query.Length > BrowserLaunchPolicy.MaxSearchQueryLength ||
+            query.Contains('"') ||
+            !BrowserLaunchPolicy.IsSupportedBrowser(browser))
+            return false;
+
+        var quotedQuery = "\"" + query + "\"";
+        var queryIndex = userPrompt.IndexOf(quotedQuery, StringComparison.OrdinalIgnoreCase);
+        if (queryIndex < 0)
+            return false;
+
+        var beforeQuery = userPrompt[..queryIndex];
+        var action = Regex.Match(beforeQuery,
+            @"\bsearch\s+(?:the\s+)?web\s+for\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!action.Success)
+            return false;
+
+        var actionIndex = beforeQuery.LastIndexOf("search", StringComparison.OrdinalIgnoreCase);
+        if (actionIndex < 0 || HasNegationBeforeAction(userPrompt, actionIndex))
+            return false;
+
+        var browserPattern = browser == "Google Chrome"
+            ? @"(?:Google Chrome|Chrome)"
+            : @"(?:Microsoft Edge|Edge)";
+        var afterQuery = userPrompt[(queryIndex + quotedQuery.Length)..];
+        return Regex.IsMatch(afterQuery,
+            @"^\s+in\s+" + browserPattern + @"(?=$|[\s.!?;])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
     private static bool ExplicitlyRequestedWindowInspection(string userPrompt)
     {
         var asked =
@@ -332,6 +401,34 @@ public static class AiDesktopCommandParser
                     "Open " + app.DisplayName,
                     app.Executable);
             }
+            case "open_website":
+            {
+                RequireOnlyProperties(item, "kind", "browser", "url");
+                var browser = ResolveBrowser(RequiredString(item, "browser", 1, 80));
+                var address = RequiredString(item, "url", 1, BrowserLaunchPolicy.MaxUrlLength);
+                if (!BrowserLaunchPolicy.TryValidateUrl(address, out var uri, out var urlError))
+                    throw new InvalidOperationException("AURIX refused the proposed address: " + urlError);
+                if (!ExplicitlyRequestedWebsite(address, browser.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX will open a website only when the exact address and browser were named in the latest user request.");
+                return new DesktopTaskStep(DesktopTaskStepKind.OpenWebsite,
+                    "Open " + uri.AbsoluteUri + " in " + browser.DisplayName,
+                    TargetApp: browser.DisplayName,
+                    TargetName: uri.AbsoluteUri);
+            }
+            case "search_web":
+            {
+                RequireOnlyProperties(item, "kind", "browser", "query");
+                var browser = ResolveBrowser(RequiredString(item, "browser", 1, 80));
+                var query = RequiredString(item, "query", 1, BrowserLaunchPolicy.MaxSearchQueryLength).Trim();
+                if (!BrowserLaunchPolicy.TryBuildSearchUrl(query, out _, out var searchError))
+                    throw new InvalidOperationException("AURIX refused the search request: " + searchError);
+                if (!ExplicitlyRequestedSearch(query, browser.DisplayName, userPrompt))
+                    throw new InvalidOperationException("AURIX will search only for the exact phrase quoted in the latest user request and the browser named there.");
+                return new DesktopTaskStep(DesktopTaskStepKind.SearchWeb,
+                    $"""Search the web for "{query}" in {browser.DisplayName}""",
+                    TargetApp: browser.DisplayName,
+                    InputText: query);
+            }
             case "inspect_windows":
                 RequireOnlyProperties(item, "kind");
                 if (!ExplicitlyRequestedWindowInspection(userPrompt))
@@ -403,6 +500,14 @@ public static class AiDesktopCommandParser
         }
     }
 
+
+    private static (string DisplayName, string Executable, string[] ProcessNames) ResolveBrowser(string name)
+    {
+        var app = ResolveApp(name);
+        if (!BrowserLaunchPolicy.IsSupportedBrowser(app.DisplayName))
+            throw new InvalidOperationException("AURIX can open websites only in Google Chrome or Microsoft Edge.");
+        return app;
+    }
 
     private static (string DisplayName, string Executable, string[] ProcessNames) ResolveUiApp(string name, string action)
     {
