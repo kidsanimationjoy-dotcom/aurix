@@ -36,9 +36,9 @@ AURIX can stay in the Windows system tray with hands-free wake-word listening en
 2. Say **“AURIX”** or **“Hey AURIX”** at a normal speaking volume. No clap or other physical trigger is required.
 3. The main desktop window updates its listening status and AURIX says, **“Yes, boss. What would you like me to do?”** No floating visual overlay appears.
 4. After the greeting finishes, speak one instruction. AURIX sends the recognised text to its selected local AI provider or bounded local task planner.
-5. After one command, AURIX returns to wake-only mode; the character remains visible in its idle animation.
+5. After one command, AURIX returns to wake-only mode. Listening status remains visible in the main application window; no floating visual overlay appears.
 
-You do not need to reopen the control-centre window or press a microphone button for each task. Closing the main window hides the control centre to the tray; the AURIX process and an enabled wake-word listener remain active. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process, hides the character and releases the microphone.
+You do not need to reopen the control-centre window or press a microphone button for each task. Closing the main window hides the control centre to the tray; the AURIX process and an enabled wake-word listener remain active. The tray menu lets you pause or resume listening. The tray tooltip indicates whether the wake-word listener is active. **Exit AURIX** stops the process and releases the microphone.
 
 Hands-free opt-in is saved for the current Windows user. If you also press **Enable start with Windows**, AURIX registers itself to launch hidden in the tray at sign-in and restores hands-free mode if it was enabled. Pausing hands-free turns off the saved preference, so the next sign-in will not reactivate the microphone until you enable it again.
 
