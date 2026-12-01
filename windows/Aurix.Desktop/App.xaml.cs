@@ -54,8 +54,6 @@ public partial class App : System.Windows.Application
             {
                 _aurixWindow = new MainWindow();
                 MainWindow = _aurixWindow;
-                _aurixWindow.ShowCompanionPresence();
-
                 if (!_aurixWindow.HasRequiredStartupControls(out var missingControls))
                 {
                     Console.Error.WriteLine("AURIX startup self-test failed. Missing controls: " + missingControls);
@@ -116,10 +114,6 @@ public partial class App : System.Windows.Application
 
         _aurixWindow.UpdateTrayWakeState += UpdateTrayWakeState;
         _aurixWindow.InitializeVoiceFromSavedPreference();
-        // Defer the desktop overlay until the WPF main window has been assigned
-        // to the Application. This also works when AURIX starts in tray mode.
-        _aurixWindow.Dispatcher.BeginInvoke(new Action(_aurixWindow.ShowCompanionPresence));
-
         var launchInBackground = e.Args.Any(argument =>
             argument.Equals("--background", StringComparison.OrdinalIgnoreCase));
 
