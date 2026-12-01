@@ -93,7 +93,7 @@ Check("browser URL policy accepts HTTPS destinations",
     validWebUri.Scheme == Uri.UriSchemeHttps);
 Check("browser URL policy accepts loopback development previews",
     BrowserLaunchPolicy.TryValidateUrl("http://localhost:4173/", out var localPreviewUri, out _) &&
-    Uri.IsLoopback(localPreviewUri));
+    localPreviewUri.IsLoopback);
 Check("browser URL policy rejects javascript URLs",
     !BrowserLaunchPolicy.TryValidateUrl("javascript:alert(1)", out _, out _));
 Check("browser URL policy rejects file URLs",
