@@ -118,6 +118,8 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Open File Explorer`
 - `Open Edge`
 - `Open Chrome`
+- `Open https://example.com in Chrome`
+- `Search the web for "AURIX desktop assistant" in Edge`
 - `Open Windows Terminal`
 - `Open Discord and Spotify`
 - `Close Notepad`
@@ -128,7 +130,11 @@ The wake phrase currently supports the recognizer's English pronunciation of “
 - `Click button "Save" in Notepad`
 - `Type "Hello AURIX" into "Search" in Edge`
 
-Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI-proposed button actions are limited to Notepad, Paint and Calculator; text entry remains Notepad-only. All clicks, text changes and graceful close requests require explicit approval.
+Spoken commands are submitted after one wake phrase and one utterance. The local task planner accepts only its documented desktop command patterns. Other voice requests use the configured OpenJarvis, Ollama or paired Codex reasoning path described above. AI-proposed button actions are limited to Notepad, Paint and Calculator; text entry remains Notepad-only. All clicks, text changes, website navigation and graceful close requests require explicit approval.
+
+### Browser navigation
+
+AURIX can open an exact HTTP/HTTPS URL or run an exact quoted Google search in Chrome or Edge. The destination or search phrase and browser must be included in the latest user request; the AI cannot invent or silently change either. URL validation rejects unsupported schemes, embedded credentials and non-loopback IP-literal destinations, while allowing localhost previews. Search phrases are sent to Google as ordinary search queries. AURIX opens the page only: it does not click page controls, fill online forms, submit surveys, or bypass website protections.
 
 For a close request, AURIX must find one visible window from the approved app, show the app and window name in an approval prompt, then send a normal Windows close request. It never kills the process; an app may show its own save or confirmation prompt.
 
