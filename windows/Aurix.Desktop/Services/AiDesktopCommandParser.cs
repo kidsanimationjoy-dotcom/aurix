@@ -425,7 +425,7 @@ public static class AiDesktopCommandParser
                 if (!ExplicitlyRequestedSearch(query, browser.DisplayName, userPrompt))
                     throw new InvalidOperationException("AURIX will search only for the exact phrase quoted in the latest user request and the browser named there.");
                 return new DesktopTaskStep(DesktopTaskStepKind.SearchWeb,
-                    "Search the web for \\"" + query + "\\" in " + browser.DisplayName,
+                    $"""Search the web for "{query}" in {browser.DisplayName}""",
                     TargetApp: browser.DisplayName,
                     InputText: query);
             }
