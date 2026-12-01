@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     private readonly LocalOpenJarvisRuntimeService _localOpenJarvisRuntime = new();
     private CancellationTokenSource? _openJarvisStartupCancellation;
     private SpeechSynthesizer? _speechSynthesizer;
-    private AnimeCompanionWindow? _animeCompanion;
     private bool _microphoneTestRunning;
     private bool _greetingPending;
     private string _companionToken = string.Empty;
@@ -52,11 +51,9 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                SetCompanionIdle();
             }));
         }
         catch { _speechSynthesizer = null; }
-        _animeCompanion = new AnimeCompanionWindow();
         Loaded += async (_, _) =>
         {
             UpdateStartupButton();
@@ -81,7 +78,6 @@ public partial class MainWindow : Window
             (nameof(HandsFreeButton), HandsFreeButton),
             (nameof(VoiceDiagnosticsButton), VoiceDiagnosticsButton),
             (nameof(TestMicrophoneButton), TestMicrophoneButton),
-            (nameof(ShowCharacterButton), ShowCharacterButton),
             (nameof(ListeningStatusText), ListeningStatusText),
             (nameof(AiProviderCombo), AiProviderCombo),
             (nameof(StartOpenJarvisButton), StartOpenJarvisButton),
@@ -104,8 +100,6 @@ public partial class MainWindow : Window
             (nameof(TaskOutputText), TaskOutputText),
             (nameof(StartupButton), StartupButton),
             (nameof(StreamStudioButton), StreamStudioButton),
-            (nameof(_animeCompanion), _animeCompanion),
-            ("Companion interaction controls", _animeCompanion?.HasRequiredInteractionControls == true ? _animeCompanion : null)
         };
 
         var missing = required
@@ -171,7 +165,6 @@ public partial class MainWindow : Window
 
         ListeningStatusText.Text =
             "MICROPHONE TEST ACTIVE — say a short sentence now. Audio is processed locally and is not saved.";
-        ShowCompanionCharacter("Listening", "Microphone test — speak now");
 
         try
         {
@@ -189,43 +182,12 @@ public partial class MainWindow : Window
         finally
         {
             _microphoneTestRunning = false;
-            SetCompanionIdle();
             TestMicrophoneButton.IsEnabled = true;
             VoiceDiagnosticsButton.IsEnabled = true;
 
             if (resumeHandsFree)
                 StartHandsFreeListening(savePreference: false);
         }
-    }
-
-    public void ShowCompanionPresence()
-    {
-        _animeCompanion ??= new AnimeCompanionWindow();
-        _animeCompanion.SetState("Idle", "Ready when you are");
-    }
-
-    private void ShowCharacterButton_Click(object sender, RoutedEventArgs e)
-        => ShowCompanionPresence();
-
-    private void ShowCompanionCharacter(string state, string hint)
-    {
-        if (!Dispatcher.CheckAccess())
-        {
-            Dispatcher.BeginInvoke(new Action(() => ShowCompanionCharacter(state, hint)));
-            return;
-        }
-        _animeCompanion ??= new AnimeCompanionWindow();
-        _animeCompanion.SetState(state, hint);
-    }
-
-    private void SetCompanionIdle()
-    {
-        if (!Dispatcher.CheckAccess())
-        {
-            Dispatcher.BeginInvoke(new Action(SetCompanionIdle));
-            return;
-        }
-        _animeCompanion?.SetState("Idle", "Ready when you are");
     }
 
     private string CurrentCompanionToken()
@@ -554,33 +516,12 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            // Disposing the wake-word listener just before the explicit
-            // microphone test raises a queued "paused" event. It must not
-            // hide the orb or overwrite the microphone-test status.
+            // A queued pause event must not overwrite microphone-test status.
             if (_microphoneTestRunning &&
                 (message.Contains("stopped", StringComparison.OrdinalIgnoreCase) ||
                  message.Contains("paused", StringComparison.OrdinalIgnoreCase)))
                 return;
 
-            switch (VoiceOrbStatusPolicy.Classify(message))
-            {
-                case VoiceOrbDisposition.Listening:
-                    ShowCompanionCharacter("Listening",
-                        message.StartsWith("Clap detected", StringComparison.OrdinalIgnoreCase)
-                            ? "Say AURIX now"
-                            : message.StartsWith("Checking wake phrase:", StringComparison.OrdinalIgnoreCase)
-                                ? "Recognising wake phrase"
-                            : message.StartsWith("Hearing:", StringComparison.OrdinalIgnoreCase)
-                                ? "Hearing your speech"
-                                : "Listening to you");
-                    break;
-                case VoiceOrbDisposition.Thinking:
-                    ShowCompanionCharacter("Thinking", "Preparing your request");
-                    break;
-                case VoiceOrbDisposition.Hide:
-                    SetCompanionIdle();
-                    break;
-            }
             var active = _handsFreeVoice?.IsRunning == true;
             if (!active && message.Contains("stopped", StringComparison.OrdinalIgnoreCase))
             {
@@ -607,7 +548,6 @@ public partial class MainWindow : Window
             if (voice?.IsRunning != true)
                 return;
 
-            ShowCompanionCharacter("Speaking", "Yes, boss. What would you like me to do?");
             if (_speechSynthesizer is null)
             {
                 voice.BeginCommandListeningAfterGreeting();
@@ -632,7 +572,6 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            ShowCompanionCharacter("Thinking", "Working on your request");
             CommandInput.Text = command;
             CommandInput.CaretIndex = CommandInput.Text.Length;
             ListeningStatusText.Text = $"AURIX heard your instruction: “{command}”. Working on it…";
@@ -646,9 +585,6 @@ public partial class MainWindow : Window
         _handsFreeVoice = null;
         voice?.Dispose();
 
-        // Shutdown must never transition back to Idle: the application may
-        // already have closed this overlay, and SetState would try to Show it.
-        _animeCompanion?.HideCharacter();
         UpdateTrayWakeState?.Invoke(false);
     }
 
@@ -799,8 +735,6 @@ public partial class MainWindow : Window
         {
             RunTaskButton.IsEnabled = true;
             EmergencyStopButton.IsEnabled = false;
-            if (_speechSynthesizer?.State != SynthesizerState.Speaking)
-                SetCompanionIdle();
         }
     }
 
@@ -1032,13 +966,11 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         try
         {
             _speechSynthesizer.SpeakAsyncCancelAll();
-            ShowCompanionCharacter("Speaking", "AURIX is speaking");
             var spoken = answer.Length > 1800 ? answer[..1800] + ". The rest of the answer is shown on screen." : answer;
             _speechSynthesizer.SpeakAsync(spoken);
         }
         catch
         {
-            SetCompanionIdle();
             // Text remains available even if Windows has no usable speech voice.
         }
     }
@@ -1110,9 +1042,6 @@ AURIX will independently validate your JSON, display the exact plan, ask the use
         ShutdownHandsFree();
         _taskRuns.CancelCurrent();
         _speechSynthesizer?.SpeakAsyncCancelAll();
-        _animeCompanion?.HideCharacter();
-        _animeCompanion?.Close();
-        _animeCompanion = null;
         _speechSynthesizer?.Dispose();
         _speechSynthesizer = null;
     }
