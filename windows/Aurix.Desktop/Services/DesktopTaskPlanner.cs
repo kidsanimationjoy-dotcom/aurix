@@ -63,7 +63,7 @@ public static class DesktopTaskPlanner
         var normalized = Regex.Replace(command, @"\s+", " ").Trim();
 
         var searchMatch = Regex.Match(normalized,
-            @"^(?:please\\s+)?search (?:the )?web for \""(?<query>[^\\"]{1,400})\"" in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$",
+            """^(?:please\s+)?search (?:the )?web for "(?<query>[^"]{1,400})" in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (searchMatch.Success)
         {
@@ -85,7 +85,7 @@ public static class DesktopTaskPlanner
         }
 
         var websiteMatch = Regex.Match(normalized,
-            @"^(?:please\\s+)?(?:open|visit|navigate to|go to) (?<url>https?://\\S+) in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$",
+            """^(?:please\s+)?(?:open|visit|navigate to|go to) (?<url>https?://\S+) in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$""",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (websiteMatch.Success)
         {
@@ -104,6 +104,7 @@ public static class DesktopTaskPlanner
                     TargetApp: browser.DisplayName,
                     TargetName: uri.AbsoluteUri));
         }
+
         var fileMatch = Regex.Match(command,
             @"^\s*(?:please\s+)?create\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
