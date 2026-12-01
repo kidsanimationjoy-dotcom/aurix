@@ -50,7 +50,7 @@ public static class BrowserLaunchPolicy
         }
 
         if ((parsed.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6) &&
-            !Uri.IsLoopback(parsed))
+            !parsed.IsLoopback)
         {
             error = "IP-address destinations are not supported. Use a normal website hostname or localhost for a local preview.";
             return false;
