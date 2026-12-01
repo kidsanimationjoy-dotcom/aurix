@@ -735,7 +735,6 @@ public partial class MainWindow : Window
         {
             RunTaskButton.IsEnabled = true;
             EmergencyStopButton.IsEnabled = false;
-            if (_speechSynthesizer?.State != SynthesizerState.Speaking)
         }
     }
 
