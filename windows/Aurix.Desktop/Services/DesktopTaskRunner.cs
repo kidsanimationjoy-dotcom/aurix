@@ -135,7 +135,10 @@ public static class DesktopTaskRunner
                         var destinationLabel = step.Kind == DesktopTaskStepKind.SearchWeb
                             ? "Google search for: " + (step.InputText ?? string.Empty)
                             : destination.AbsoluteUri;
-                        var browserApproval = $"Approve opening this page in {browser.DisplayName}?\\n\\n{destinationLabel}\\n\\nAURIX will only open the page. It will not click page controls, submit forms, or enter website data.";
+                        var browserApproval =
+                            $"Approve opening this page in {browser.DisplayName}?{Environment.NewLine}{Environment.NewLine}" +
+                            $"{destinationLabel}{Environment.NewLine}{Environment.NewLine}" +
+                            "AURIX will only open the page. It will not click page controls, submit forms, or enter website data.";
                         if (requestApproval is null || !requestApproval(browserApproval))
                         {
                             output.Add($"Opening the page in {browser.DisplayName} was cancelled.");
