@@ -5,6 +5,8 @@ namespace Aurix.Desktop.Services;
 public enum DesktopTaskStepKind
 {
     LaunchApplication,
+    OpenWebsite,
+    SearchWeb,
     CloseApplication,
     InspectWindows,
     InspectControls,
@@ -59,6 +61,49 @@ public static class DesktopTaskPlanner
             return Invalid("AURIX limits a task instruction to 6,000 characters.");
 
         var normalized = Regex.Replace(command, @"\s+", " ").Trim();
+
+        var searchMatch = Regex.Match(normalized,
+            @"^(?:please\\s+)?search (?:the )?web for \""(?<query>[^\\"]{1,400})\"" in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (searchMatch.Success)
+        {
+            var query = searchMatch.Groups["query"].Value.Trim();
+            var browserName = searchMatch.Groups["browser"].Value;
+            if (!TryGetApplication(browserName, out var searchBrowser) ||
+                !BrowserLaunchPolicy.IsSupportedBrowser(searchBrowser.DisplayName))
+                return Invalid("Choose Chrome or Edge for web searches.");
+
+            if (!BrowserLaunchPolicy.TryBuildSearchUrl(query, out _, out var searchError))
+                return Invalid(searchError);
+
+            return Valid(
+                $"AURIX will search Google for the exact phrase \\"{query}\\" in {searchBrowser.DisplayName}. It will open the results page only; it will not click results, submit forms or enter website data.",
+                new DesktopTaskStep(DesktopTaskStepKind.SearchWeb,
+                    $"Search the web for \\"{query}\\" in {searchBrowser.DisplayName}",
+                    TargetApp: searchBrowser.DisplayName,
+                    InputText: query));
+        }
+
+        var websiteMatch = Regex.Match(normalized,
+            @"^(?:please\\s+)?(?:open|visit|navigate to|go to) (?<url>https?://\\S+) in (?<browser>Google Chrome|Chrome|Microsoft Edge|Edge)$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (websiteMatch.Success)
+        {
+            var browserName = websiteMatch.Groups["browser"].Value;
+            if (!TryGetApplication(browserName, out var browser) ||
+                !BrowserLaunchPolicy.IsSupportedBrowser(browser.DisplayName))
+                return Invalid("Choose Chrome or Edge to open a website.");
+
+            if (!BrowserLaunchPolicy.TryValidateUrl(websiteMatch.Groups["url"].Value, out var uri, out var urlError))
+                return Invalid(urlError);
+
+            return Valid(
+                $"AURIX will open {uri.AbsoluteUri} in {browser.DisplayName}. It will navigate to the page only; it will not click controls or submit forms.",
+                new DesktopTaskStep(DesktopTaskStepKind.OpenWebsite,
+                    $"Open {uri.AbsoluteUri} in {browser.DisplayName}",
+                    TargetApp: browser.DisplayName,
+                    TargetName: uri.AbsoluteUri));
+        }
         var fileMatch = Regex.Match(command,
             @"^\s*(?:please\s+)?create\s+(?:a\s+)?text file named\s+""(?<filename>[^""]+)""\s+(?:on|in)\s+(?<folder>Desktop|Documents)\s+with content\s+""(?<content>[\s\S]{0,4000})""\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
