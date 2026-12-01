@@ -77,9 +77,9 @@ public static class DesktopTaskPlanner
                 return Invalid(searchError);
 
             return Valid(
-                $"AURIX will search Google for the exact phrase \\"{query}\\" in {searchBrowser.DisplayName}. It will open the results page only; it will not click results, submit forms or enter website data.",
+                $"""AURIX will search Google for the exact phrase "{query}" in {searchBrowser.DisplayName}. It will open the results page only; it will not click results, submit forms or enter website data.""",
                 new DesktopTaskStep(DesktopTaskStepKind.SearchWeb,
-                    $"Search the web for \\"{query}\\" in {searchBrowser.DisplayName}",
+                    $"""Search the web for "{query}" in {searchBrowser.DisplayName}""",
                     TargetApp: searchBrowser.DisplayName,
                     InputText: query));
         }
