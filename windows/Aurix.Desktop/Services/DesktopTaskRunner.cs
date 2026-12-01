@@ -152,7 +152,7 @@ public static class DesktopTaskRunner
                         var browserProcess = Process.Start(new ProcessStartInfo
                         {
                             FileName = browser.Executable,
-                            Arguments = "--new-tab \\"" + destination.AbsoluteUri + "\\"",
+                            Arguments = "--new-tab \"" + destination.AbsoluteUri + "\"",
                             UseShellExecute = true
                         });
                         if (browserProcess is null)
