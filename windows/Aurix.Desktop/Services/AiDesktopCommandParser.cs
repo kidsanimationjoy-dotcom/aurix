@@ -158,7 +158,7 @@ public static class AiDesktopCommandParser
     private static bool ExplicitlyRequestedWebsite(string address, string browser, string userPrompt)
     {
         if (!BrowserLaunchPolicy.TryValidateUrl(address, out _, out _) ||
-            address.IndexOf('"', StringComparison.Ordinal) >= 0)
+            address.Contains('"'))
             return false;
 
         var urlIndex = userPrompt.IndexOf(address, StringComparison.OrdinalIgnoreCase);
@@ -167,12 +167,12 @@ public static class AiDesktopCommandParser
 
         var beforeUrl = userPrompt[..urlIndex];
         var actionMatches = Regex.Matches(beforeUrl,
-            @"\\b(?:open|visit|navigate to|go to)\\b",
+            @"\b(?:open|visit|navigate to|go to)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (actionMatches.Count == 0)
             return false;
 
-        var action = actionMatches[^1];
+        var action = actionMatches[actionMatches.Count - 1];
         if (beforeUrl.Length - action.Index - action.Length > 80 ||
             HasNegationBeforeAction(userPrompt, action.Index))
             return false;
@@ -187,24 +187,26 @@ public static class AiDesktopCommandParser
 
         var afterUrl = userPrompt[(urlIndex + address.Length)..];
         return Regex.IsMatch(afterUrl,
-            @"^\\s+in\\s+" + browserPattern + @"(?=$|[\\s.!?;])",
+            @"^\s+in\s+" + browserPattern + @"(?=$|[\s.!?;])",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     private static bool ExplicitlyRequestedSearch(string query, string browser, string userPrompt)
     {
-        if (string.IsNullOrWhiteSpace(query) || query.Length > BrowserLaunchPolicy.MaxSearchQueryLength ||
-            query.Contains('"') || !BrowserLaunchPolicy.IsSupportedBrowser(browser))
+        if (string.IsNullOrWhiteSpace(query) ||
+            query.Length > BrowserLaunchPolicy.MaxSearchQueryLength ||
+            query.Contains('"') ||
+            !BrowserLaunchPolicy.IsSupportedBrowser(browser))
             return false;
 
-        var quotedQuery = "\\\"" + query + "\\\"";
+        var quotedQuery = "\"" + query + "\"";
         var queryIndex = userPrompt.IndexOf(quotedQuery, StringComparison.OrdinalIgnoreCase);
         if (queryIndex < 0)
             return false;
 
         var beforeQuery = userPrompt[..queryIndex];
         var action = Regex.Match(beforeQuery,
-            @"\\bsearch\\s+(?:the\\s+)?web\\s+for\\s*$",
+            @"\bsearch\s+(?:the\s+)?web\s+for\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (!action.Success)
             return false;
@@ -218,7 +220,7 @@ public static class AiDesktopCommandParser
             : @"(?:Microsoft Edge|Edge)";
         var afterQuery = userPrompt[(queryIndex + quotedQuery.Length)..];
         return Regex.IsMatch(afterQuery,
-            @"^\\s+in\\s+" + browserPattern + @"(?=$|[\\s.!?;])",
+            @"^\s+in\s+" + browserPattern + @"(?=$|[\s.!?;])",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
