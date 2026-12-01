@@ -49,7 +49,7 @@ public static class BrowserLaunchPolicy
             return false;
         }
 
-        if (parsed.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 &&
+        if ((parsed.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6) &&
             !Uri.IsLoopback(parsed))
         {
             error = "IP-address destinations are not supported. Use a normal website hostname or localhost for a local preview.";
